@@ -41,7 +41,7 @@ class VoucherRedeemController extends Controller
         $wallet = $account->walletBySlug(Account::WALLET_SPORTS_VOUCHER);
 
         return response()->json([
-            'message' => 'Gutschein erfolgreich eingeloest.',
+            'message' => 'Gutschein erfolgreich eingelöst.',
             'voucher' => [
                 'id' => $voucher->id,
                 'code' => $voucher->code,

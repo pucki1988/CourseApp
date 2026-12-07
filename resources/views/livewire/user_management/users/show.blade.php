@@ -8,6 +8,7 @@ use App\Models\CheckinToken;
 use App\Notifications\TestWebPushNotification;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Throwable;
 
 new class extends Component {
 
@@ -130,6 +131,43 @@ new class extends Component {
         Flux::modal('loyaltyTransactions')->show();
     }
 
+    public function refreshWalletBalances(): void
+    {
+        abort_unless(
+            auth()->user()?->can('users.manage') && auth()->user()?->can('users.view'),
+            403
+        );
+
+        $account = $this->user->account;
+        if (! $account) {
+            Flux::toast('Dieser Benutzer hat keinen Account.');
+
+            return;
+        }
+
+        $wallets = $account->wallets()->get();
+        if ($wallets->isEmpty()) {
+            Flux::toast('Für diesen Benutzer wurden keine Wallets gefunden.');
+
+            return;
+        }
+
+        $refreshed = 0;
+        $failed = 0;
+
+        foreach ($wallets as $wallet) {
+            try {
+                $wallet->refreshBalance();
+                $refreshed++;
+            } catch (Throwable $exception) {
+                report($exception);
+                $failed++;
+            }
+        }
+
+        Flux::toast("Wallet-Salden abgeglichen: {$refreshed} erfolgreich, {$failed} fehlgeschlagen.");
+    }
+
 };
 ?>
 
@@ -207,6 +245,31 @@ new class extends Component {
                     <flux:badge color="lime" size="sm">{{ $user?->loyaltyAccount?->balance() ?? 0 }} Punkte</flux:badge>
                     <flux:button size="xs" icon="ellipsis-horizontal" variant="ghost" wire:click="openTransactions">mehr</flux:button>
                 </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="font-semibold">Wallets</label>
+                @php
+                    $accountWallets = $user->account?->wallets()->get() ?? collect();
+                @endphp
+                @if($accountWallets->isNotEmpty())
+                    <div class="mt-1 flex flex-wrap items-center gap-2">
+                        @foreach($accountWallets as $wallet)
+                            <flux:badge size="sm">{{ $wallet->name }}</flux:badge>
+                        @endforeach
+                        <flux:button
+                            size="xs"
+                            variant="ghost"
+                            icon="arrow-path"
+                            wire:click="refreshWalletBalances"
+                            wire:confirm="Salden aller Wallets dieses Benutzers mit den bestätigten Transaktionen abgleichen?"
+                            wire:loading.attr="disabled"
+                            wire:target="refreshWalletBalances"
+                        >Salden abgleichen</flux:button>
+                    </div>
+                @else
+                    <div class="mt-1 text-sm text-gray-500">Keine Wallets vorhanden.</div>
+                @endif
             </div>
 
         

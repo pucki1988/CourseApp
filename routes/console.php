@@ -156,3 +156,7 @@ Artisan::command('migrate:course-payments', function () {
 
 Schedule::command('coaches:generate-billing')
     ->monthlyOn(3, '08:00');
+
+Schedule::command('wallet:refresh-balance --all')
+    ->dailyAt('23:45')
+    ->withoutOverlapping();

@@ -107,6 +107,8 @@ class VoucherWalletService
                 'wallet_slug' => $walletSlug,
             ]);
 
+            
+
             return $voucher;
         });
     }
