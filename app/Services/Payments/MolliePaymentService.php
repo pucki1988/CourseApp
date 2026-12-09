@@ -2,7 +2,8 @@
 
 namespace App\Services\Payments;
 
-use Mollie\Laravel\Facades\Mollie;
+use Mollie\Api\MollieApiClient;
+use Mollie\Api\Resources\Payment as MolliePayment;
 use App\Contracts\PaymentService;
 use App\Data\Payments\PaymentResult;
 use App\Data\Payments\RefundResult;
@@ -16,6 +17,7 @@ use App\Services\Course\CourseBookingSlotService;
 use App\Exceptions\PaymentFailedException;
 use App\Services\Loyalty\LoyaltyPointService;
 
+
 class MolliePaymentService implements PaymentService
 {
     public function __construct(
@@ -23,7 +25,8 @@ class MolliePaymentService implements PaymentService
         protected BookingPaymentService $bookingPaymentService,
         protected CourseBookingService $courseBookingService,
         protected CourseBookingSlotService $courseBookingSlotService,
-        protected LoyaltyPointService $loyaltyPointService
+        protected LoyaltyPointService $loyaltyPointService,
+        protected MollieApiClient $mollie,
     ) {}
 
     public function createPayment(Payment $payment): PaymentResult
@@ -44,12 +47,14 @@ class MolliePaymentService implements PaymentService
             $description = 'Bestellung #'.$source->id;
             $redirectUrl = 'https://djk-sg-schoenbrunn.de/sportkurse?orderId='.$source->id.'&success=true';
             $cancelUrl   = 'https://djk-sg-schoenbrunn.de/sportkurse?orderId='.$source->id.'&success=false';
+        } else {
+            throw new PaymentFailedException('Die Zahlungsquelle für Payment #'.$payment->id.' wird nicht unterstützt.');
         }
 
         $webhookUrl = config('services.mollie.webhook_url_dev') ?: route('webhooks.mollie');
 
         // Mollie-Zahlung erzeugen — metadata enthält nur die lokale payment_id
-        $molliePayment = Mollie::api()->payments->create([
+        $molliePayment = $this->mollie->payments->create([
             'amount' => [
                 'currency' => $payment->currency ?? 'EUR',
                 'value'    => number_format((float) $payment->amount, 2, '.', ''),
@@ -92,7 +97,7 @@ class MolliePaymentService implements PaymentService
                 );
             }
 
-            $molliePayment = Mollie::api()->payments->get($providerPaymentId);
+            $molliePayment = $this->mollie->payments->get($providerPaymentId);
 
             $metadata = [
                 'payment_id' => $payment->id,
@@ -108,6 +113,7 @@ class MolliePaymentService implements PaymentService
                     'value'    => number_format($amount, 2, '.', ''),
                 ],
                 'metadata' => $metadata,
+                'testmode' => $molliePayment->isInTestmode(),
             ]);
 
             return new RefundResult(
@@ -118,18 +124,19 @@ class MolliePaymentService implements PaymentService
             throw $e; // direkt weiterwerfen, nicht einwickeln
         } catch (\Throwable $e) {
             throw new PaymentFailedException(
-                'Die Rückerstattung konnte nicht durchgeführt werden.'
+                'Die Rückerstattung konnte nicht durchgeführt werden.',
+                previous: $e,
             );
         }
     }
 
     public function handleWebhook(string $providerPaymentId): void
     {
-        $molliePayment = Mollie::api()->payments->get($providerPaymentId);
+        $molliePayment = $this->mollie->payments->get($providerPaymentId);
         $hasRefunds = $molliePayment->hasRefunds();
 
         // ----- Neuer Weg: lokale payment_id in Metadata -----
-        $localPaymentId = $molliePayment->metadata->payment_id ?? null;
+        $localPaymentId = data_get($molliePayment->metadata, 'payment_id');
 
         $localPayment = null;
 
@@ -160,7 +167,7 @@ class MolliePaymentService implements PaymentService
         }
 
         // ----- Legacy-Fallback: booking_id (alte Zahlungen oder fehlender lokaler Record) -----
-        $bookingId = $molliePayment->metadata->booking_id ?? null;
+        $bookingId = data_get($molliePayment->metadata, 'booking_id');
 
         if (!$bookingId) {
             return;
@@ -184,11 +191,11 @@ class MolliePaymentService implements PaymentService
 
     }
 
-    private function syncRefundState(Payment $payment, $molliePayment): void
+    private function syncRefundState(Payment $payment, MolliePayment $molliePayment): void
     {
         $processedProviderIds = [];
 
-        foreach ($molliePayment->refunds() as $mollieRefund) {
+        foreach ($molliePayment->refunds()->getAutoIterator() as $mollieRefund) {
             $processedProviderIds[] = $mollieRefund->id;
 
             /** @var Refund|null $localRefund */
@@ -206,6 +213,7 @@ class MolliePaymentService implements PaymentService
             }
 
             $newStatus = match ($mollieRefund->status) {
+                'queued' => 'queued',
                 'pending' => 'pending',
                 'processing' => 'processing',
                 'refunded' => 'refunded',

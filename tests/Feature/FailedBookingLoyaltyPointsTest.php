@@ -8,7 +8,9 @@ use App\Services\Loyalty\BookingLoyaltyPointRestorationService;
 use App\Services\Loyalty\LoyaltyPointService;
 use App\Services\Payments\PaymentProcessor;
 use Illuminate\Support\Facades\Queue;
-use Mollie\Api\MollieApiClient;
+use Mollie\Api\Fake\MockResponse;
+use Mollie\Api\Fake\SequenceMockResponse;
+use Mollie\Api\Http\Requests\GetPaymentRequest;
 use Mollie\Laravel\Facades\Mollie;
 
 function failedPaymentBooking(int $points = 100): array
@@ -44,19 +46,16 @@ test('failed and expired mollie webhooks restore booking points only once', func
     Queue::fake();
     [$booking, $account, $payment] = failedPaymentBooking();
 
-    $providerPayment = Mockery::mock();
-    $providerPayment->metadata = (object) ['payment_id' => $payment->id];
-    $providerPayment->method = 'ideal';
-    $providerPayment->shouldReceive('hasRefunds')->andReturn(false);
-    $providerPayment->shouldReceive('isPaid')->andReturn(false);
-    $providerPayment->shouldReceive('isFailed')->andReturn($status === 'failed');
-    $providerPayment->shouldReceive('isCanceled')->andReturn(false);
-    $providerPayment->shouldReceive('isExpired')->andReturn($status === 'expired');
-    $endpoint = Mockery::mock();
-    $endpoint->shouldReceive('get')->with('tr_test')->andReturn($providerPayment);
-    $api = new MollieApiClient();
-    $api->payments = $endpoint;
-    Mollie::shouldReceive('api')->andReturn($api);
+    $response = new MockResponse([
+        'id' => 'tr_test',
+        'status' => $status,
+        'method' => 'ideal',
+        'metadata' => ['payment_id' => $payment->id],
+        '_links' => ['refunds' => null],
+    ]);
+    Mollie::fake([
+        GetPaymentRequest::class => new SequenceMockResponse($response, $response),
+    ]);
 
     $this->postJson('/api/webhooks/mollie', ['id' => 'tr_test'])->assertNoContent();
     $this->postJson('/api/webhooks/mollie', ['id' => 'tr_test'])->assertNoContent();
