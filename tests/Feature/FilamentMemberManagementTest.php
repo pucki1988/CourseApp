@@ -5,6 +5,7 @@ use App\Filament\Pages\MemberManagement;
 use App\Models\Member\Member;
 use App\Models\User;
 use App\Services\Member\MemberImportService;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -46,8 +47,7 @@ it('shows both views and provides search and status filters', function () {
         ->get('/admin/members')
         ->assertOk()
         ->assertSee('Anna')
-        ->assertSee(MemberDetails::getUrl(['member' => $active]))
-        ->assertSee(route('member_management.members.index'));
+        ->assertSee(MemberDetails::getUrl(['member' => $active]));
 
     $this->get(route('member_management.members.index'))
         ->assertOk()
@@ -119,7 +119,7 @@ it('requires update permission to import and reports the result', function () {
     $manager = memberManager();
     $this->actingAs($manager);
 
-    Livewire::test(MemberManagement::class)->assertActionHidden('import');
+    Livewire::test(MemberManagement::class)->assertActionHidden(TestAction::make('import')->table());
 
     $manager->givePermissionTo('members.update');
     $service = Mockery::mock(MemberImportService::class);
@@ -127,8 +127,8 @@ it('requires update permission to import and reports the result', function () {
     $this->app->instance(MemberImportService::class, $service);
 
     Livewire::test(MemberManagement::class)
-        ->assertActionVisible('import')
-        ->callAction('import')
+        ->assertActionVisible(TestAction::make('import')->table())
+        ->callAction(TestAction::make('import')->table())
         ->assertNotified('3 Mitglieder neu importiert');
 });
 

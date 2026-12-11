@@ -123,6 +123,15 @@ Mitglieds übernommen, wenn die Karte noch keinen Account hat.
 Quellen: [Member](../app/Models/Member/Member.php),
 [Card](../app/Models/Member/Card.php).
 
+**BR-MIT-16 – Filament-Mitgliedereinstellungen.** Zugriff und Pflege
+verlangen `members.manage` und `members.view`. Sparten und Gruppen können
+mit ihren Mitgliederzuordnungen angelegt und bearbeitet werden; bereits
+zugeordnete verstorbene Mitglieder bleiben beim unveränderten Speichern
+erhalten. Mitgliedschaftstypen können angelegt und bearbeitet werden;
+ein bereits verwendeter Typ kann nicht gelöscht werden. Die bisherigen
+Blade-/Livewire-Seiten und ihre Routen bestehen zusätzlich.
+Quelle: [MemberSettings](../app/Filament/Pages/MemberSettings.php).
+
 ### Kurse, Termine und Trainer
 
 **BR-KUR-01 – Kursdaten bei Neuanlage.** `CourseService` verlangt Titel,

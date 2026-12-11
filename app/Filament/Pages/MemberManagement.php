@@ -50,7 +50,19 @@ class MemberManagement extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('import')
+            Action::make('settings')
+                ->label('Einstellungen')
+                ->icon('heroicon-o-cog-6-tooth')
+                ->url(MemberSettings::getUrl()),
+
+        ];
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(Member::query())
+            ->headerActions([Action::make('import')
                 ->label('Aus Vereinssoftware importieren')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->visible(fn (): bool => auth()->user()?->can('members.update') ?? false)
@@ -65,18 +77,7 @@ class MemberManagement extends Page implements HasTable
                         ->title($count === 0 ? 'Keine Mitglieder neu importiert' : $count.' Mitglieder neu importiert')
                         ->success()
                         ->send();
-                }),
-            Action::make('legacy')
-                ->label('Bisherige Ansicht')
-                ->color('gray')
-                ->url(route('member_management.members.index')),
-        ];
-    }
-
-    public function table(Table $table): Table
-    {
-        return $table
-            ->query(Member::query())
+                })])
             ->columns([
                 TextColumn::make('first_name')
                     ->label('Name')
@@ -122,6 +123,7 @@ class MemberManagement extends Page implements HasTable
                 Action::make('details')
                     ->label('Details')
                     ->url(fn (Member $record): string => MemberDetails::getUrl(['member' => $record])),
+
             ])
             ->defaultSort('last_name')
             ->paginationPageOptions([12, 24, 48])
