@@ -42,9 +42,9 @@ class CoachMonthlyBilling extends Model
     public function periodLabel(): string
     {
         return now()
+            ->startOfMonth()
             ->setYear($this->year)
             ->setMonth($this->month)
-            ->setDay(1)
             ->locale('de')
             ->translatedFormat('F Y');
     }

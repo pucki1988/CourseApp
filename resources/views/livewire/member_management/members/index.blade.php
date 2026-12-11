@@ -62,6 +62,7 @@ new class extends Component {
 
     <x-members.layout :heading="__('Mitglieder')" :subheading="__('Deine Mitglieder')">
     <div class="text-end">
+    <flux:button href="{{ \App\Filament\Pages\MemberManagement::getUrl() }}" class="mb-3">Filament-Ansicht</flux:button>
     <flux:dropdown>
         <flux:button icon:trailing="chevron-down" class="mb-3">Optionen</flux:button>
         <flux:menu>

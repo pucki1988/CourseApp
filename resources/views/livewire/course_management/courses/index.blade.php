@@ -139,6 +139,9 @@ new class extends Component {
 
     <x-courses.layout :heading="__('Kurse')" :subheading="__('Deine Kurse')">
         <div class="space-y-6">
+    <div class="text-end">
+        <flux:button href="{{ \App\Filament\Pages\CourseManagement::getUrl() }}">Filament-Ansicht</flux:button>
+    </div>
     @can('create', Course::class)
     
         <div class="flex justify-end">
@@ -342,7 +345,6 @@ new class extends Component {
         
     </x-courses.layout>
 </section>
-
 
 
 

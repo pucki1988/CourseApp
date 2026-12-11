@@ -96,71 +96,18 @@
                 </span>
             </flux:navlist.item>
         @endcan
-        @can('courses.manage')
+        @if (auth()->user()?->can('courses.manage') || (auth()->user()?->can('coaches.manage') && auth()->user()?->can('coaches.view')))
             <flux:navlist.item
-                :href="route('course_management.coupons.index')"
-                :current="request()->routeIs('course_management.coupons.index')"
-                wire:navigate
+                :href="\App\Filament\Pages\CourseSettings::getUrl()"
+                :current="request()->routeIs('filament.admin.pages.course-settings')"
                 class="h-14"
             >
                 <span class="flex flex-col items-center justify-center md:items-start md:justify-start gap-1 md:flex-row md:gap-2">
-                    <flux:icon.ticket class="h-5 w-5 md:hidden" />
-                    <span class="md:inline">{{ __('Rabattcodes') }}</span>
+                    <flux:icon.cog-6-tooth class="h-5 w-5 md:hidden" />
+                    <span class="md:inline">{{ __('Einstellungen') }}</span>
                 </span>
             </flux:navlist.item>
-        @endcan
-        @can('courses.manage')
-            <flux:navlist.item
-                :href="route('course_management.vouchers.index')"
-                :current="request()->routeIs('course_management.vouchers.index')"
-                wire:navigate
-                class="h-14"
-            >
-                <span class="flex flex-col items-center justify-center md:items-start md:justify-start gap-1 md:flex-row md:gap-2">
-                <flux:icon.ticket class="h-5 w-5 md:hidden" />
-                <span class="md:inline">{{ __('Gutscheine') }}</span>
-                </span>
-            </flux:navlist.item>
-        @endcan
-        @can('coaches.manage')
-            <flux:navlist.item
-                :href="route('course_management.coaches.index')"
-                :current="request()->routeIs('course_management.coaches.index')"
-                wire:navigate
-                class="h-14"
-            >
-                <span class="flex flex-col items-center justify-center md:items-start md:justify-start gap-1 md:flex-row md:gap-2">
-                <flux:icon.users class="h-5 w-5 md:hidden" />
-                <span class="md:inline">{{ __('Trainer') }}</span>
-                </span>
-            </flux:navlist.item>
-        @endcan
-        @can('courses.manage')
-            <flux:navlist.item
-                :href="route('course_management.settings.sport-types')"
-                :current="request()->routeIs('course_management.settings.sport-types')"
-                wire:navigate
-                class="h-14"
-            >
-                <span class="flex flex-col items-center justify-center md:items-start md:justify-start gap-1 md:flex-row md:gap-2">
-                <flux:icon.tag class="h-5 w-5 md:hidden" />
-                <span class="md:inline">{{ __('Sportarten') }}</span>
-                </span>
-            </flux:navlist.item>
-            @endcan
-        @can(['courses.manage'])
-            <flux:navlist.item
-                :href="route('course_management.settings.equipment-items')"
-                :current="request()->routeIs('course_management.settings.equipment-items')"
-                wire:navigate
-                class="h-14"
-            >
-                <span class="flex flex-col items-center justify-center md:items-start md:justify-start gap-1 md:flex-row md:gap-2">
-                <flux:icon.wrench-screwdriver class="h-5 w-5 md:hidden" />
-                <span class="md:inline">{{ __('Ausrüstung') }}</span>
-                </span>
-            </flux:navlist.item>
-            @endcan
+        @endif
 
     </flux:navlist>
 </div>

@@ -7,6 +7,7 @@ use App\Models\Coach\CoachMonthlyBilling;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
+use RuntimeException;
 
 class CoachBillingService
 {
@@ -64,9 +65,14 @@ class CoachBillingService
             $args['--force'] = true;
         }
 
-        Artisan::call('coaches:generate-billing', $args);
+        $exitCode = Artisan::call('coaches:generate-billing', $args);
+        $output = trim(Artisan::output());
 
-        return trim(Artisan::output());
+        if ($exitCode !== 0) {
+            throw new RuntimeException($output ?: 'Die Trainerabrechnung ist fehlgeschlagen.');
+        }
+
+        return $output;
     }
 
     public function deleteBilling(int $billingId): void

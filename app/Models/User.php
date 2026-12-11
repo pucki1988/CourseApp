@@ -26,8 +26,10 @@ use Spatie\Permission\Traits\HasRoles;
 use App\Services\User\GoogleWalletPassService;
 use Illuminate\Support\Facades\Log;
 use Throwable;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable, HasApiTokens, HasPushSubscriptions;
@@ -83,6 +85,17 @@ class User extends Authenticatable
         static::created(function (self $user) {
             $user->checkinTokens()->create();
         });
+    }
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $panel->getId() === 'admin'
+            && (
+                ($this->can('users.manage') && ($this->can('users.view') || $this->can('users.view.requested_membership')))
+                || ($this->can('members.manage') && $this->can('members.view'))
+                || $this->can('courses.manage')
+                || $this->coach()->exists()
+            );
     }
 
     /**

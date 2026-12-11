@@ -8,6 +8,7 @@ use App\Events\UserRegistered;
 use App\Events\MembershipConfirmed;
 use Spatie\Permission\Models\Role;
 use App\Models\Loyalty\LoyaltyAccount;
+use Illuminate\Database\Eloquent\Builder;
 
 class UserService
 {
@@ -42,23 +43,29 @@ class UserService
     {
         $perPage = (int) ($filters['per_page'] ?? 12);
 
-        $users = User::with('roles')
-            ->where(function ($query) {
-                $query->whereHas('roles', function ($q) {
-                    $q->whereIn('name', ['member', 'user']);
-                })
-                ->whereDoesntHave('roles', function ($q) {
-                    $q->whereIn('name', ['admin', 'manager', 'course_manager', 'member_manager']);
-                })
-                ->orWhereDoesntHave('roles');
-            });
+        $users = $this->frontendAccessUsersQuery();
 
         if (!empty($filters['username'])) {
             $users->where('name', 'like', '%' . $filters['username'] . '%');
         }
 
-
         return $users->paginate($perPage);
+    }
+
+    public function frontendAccessUsersQuery(): Builder
+    {
+        return User::with(['roles', 'member'])
+            ->where(function (Builder $query) {
+                $query->where(function (Builder $query) {
+                    $query->whereHas('roles', function (Builder $query) {
+                        $query->whereIn('name', ['member', 'user']);
+                    })
+                        ->whereDoesntHave('roles', function (Builder $query) {
+                            $query->whereIn('name', ['admin', 'manager', 'course_manager', 'member_manager']);
+                        });
+                })
+                    ->orWhereDoesntHave('roles');
+            });
     }
 
     public function usersWithBackendAccess(array $filters = [])
@@ -80,9 +87,14 @@ class UserService
     }
 
     public function usersWithMemberRequest(){
-        return User::where('member_requested', true)
-        ->whereDoesntHave('member')
-        ->get();
+        return $this->memberRequestsQuery()->get();
+    }
+
+    public function memberRequestsQuery(): Builder
+    {
+        return User::query()
+            ->where('member_requested', true)
+            ->whereDoesntHave('member');
     }
 
     public function getAllRoles()
@@ -92,7 +104,10 @@ class UserService
 
     public function disapproveMember(int $userId): void
     {
-        $user = User::findOrFail($userId);
+        $user = $this->memberRequestsQuery()
+            ->whereKey($userId)
+            ->firstOrFail();
+
         $user->update([
             'member_requested' => false,
         ]);

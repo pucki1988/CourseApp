@@ -296,6 +296,11 @@ new class extends Component {
         :heading="$isTrainerView ? __('Trainertermine') : __('Alle Termine')"
         :subheading="$isTrainerView ? __('Deine zugewiesenen Kurse') : __('Alle gebuchten Kurstermine')"
     >
+        @if(\App\Filament\Pages\CourseManagement::canAccess())
+            <div class="text-end mb-3">
+                <flux:button href="{{ \App\Filament\Pages\CourseManagement::getUrl() }}">Filament-Ansicht</flux:button>
+            </div>
+        @endif
         @if($showCallout)
             <flux:callout wire:poll.3000ms="hideCallout" variant="success" icon="check-circle" class="my-2" heading="{{ $calloutHeading }}"/>
         @endif

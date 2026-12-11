@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Livewire\Volt\Volt;
 use App\Http\Controllers\Course\CheckinController;
+use App\Filament\Pages\CourseSettings;
 
 Route::redirect('/', '/login')->name('home');
 
@@ -47,10 +48,14 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('/courses', 'course_management.courses.index')->name('course_management.courses.index');
         Volt::route('/courses/{course}', 'course_management.courses.show')->name('course_management.courses.show');
         
-        Volt::route('/course-settings/sport-types', 'course_management.settings.sport-types')->name('course_management.settings.sport-types');
-        Volt::route('/course-settings/equipment-items', 'course_management.settings.equipment-items')->name('course_management.settings.equipment-items');
-        Volt::route('/vouchers', 'course_management.vouchers.index')->name('course_management.vouchers.index');
-        Volt::route('/coupons', 'course_management.coupons.index')->name('course_management.coupons.index');
+        Route::get('/course-settings/sport-types', fn () => redirect()->to(CourseSettings::getUrl(['activeTab' => 'sport-types'])))
+            ->name('course_management.settings.sport-types');
+        Route::get('/course-settings/equipment-items', fn () => redirect()->to(CourseSettings::getUrl(['activeTab' => 'equipment'])))
+            ->name('course_management.settings.equipment-items');
+        Route::get('/vouchers', fn () => redirect()->to(CourseSettings::getUrl(['activeTab' => 'vouchers'])))
+            ->name('course_management.vouchers.index');
+        Route::get('/coupons', fn () => redirect()->to(CourseSettings::getUrl(['activeTab' => 'coupons'])))
+            ->name('course_management.coupons.index');
     });
 
     Route::middleware(['coach.linked'])->group(function () {
@@ -67,9 +72,12 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['permission:coaches.manage','permission:coaches.view'])->group(function () {
-        Volt::route('/coaches', 'course_management.coaches.index')->name('course_management.coaches.index');
-        Volt::route('/coaches/{coach}/edit', 'course_management.coaches.edit')->name('course_management.coaches.edit');
-        Volt::route('/coaches/{coach}', '.course_management.coaches.show')->name('course_management.coaches.show');
+        Route::get('/coaches', fn () => redirect()->to(CourseSettings::getUrl(['activeTab' => 'coaches'])))
+            ->name('course_management.coaches.index');
+        Route::get('/coaches/{coach}/edit', fn () => redirect()->to(CourseSettings::getUrl(['activeTab' => 'coaches'])))
+            ->name('course_management.coaches.edit');
+        Route::get('/coaches/{coach}', fn () => redirect()->to(CourseSettings::getUrl(['activeTab' => 'coaches'])))
+            ->name('.course_management.coaches.show');
     });
 
     Route::middleware(['permission:coursebookings.manage','permission:coursebookings.view'])->group(function () {
