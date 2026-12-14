@@ -30,7 +30,7 @@ it('shows only the three newest own billing months to a trainer and links to the
     $other = Coach::create(['name' => 'Fremder Trainer', 'active' => true]);
     recentBilling($coach, 2025, 12, 10);
     recentBilling($coach, 2026, 1, 20);
-    recentBilling($coach, 2026, 3, 30);
+    recentBilling($coach, 2026, 3, 30)->update(['status' => 'email_failed']);
     recentBilling($coach, 2026, 2, 40);
     recentBilling($other, 2026, 4, 50);
 
@@ -41,7 +41,9 @@ it('shows only the three newest own billing months to a trainer and links to the
         ->assertDontSee('Fremder Trainer')
         ->assertDontSee('April 2026')
         ->assertSee('30,00')
+        ->assertSee('E-Mail fehlgeschlagen')
         ->assertSee('Alle Abrechnungen');
+    expect(substr_count($widget->html(), '<article class="detail-layout__payment">'))->toBe(3);
     $this->get('/admin')->assertOk()->assertSeeLivewire(RecentCoachBillings::class);
 
     preg_match('/href="([^"]*activeTab=coach-billings[^"]*)"/', $widget->html(), $matches);
@@ -84,6 +86,7 @@ it('shows an empty state and overview link without any billings', function () {
 
     Livewire::test(RecentCoachBillings::class)
         ->assertSee('Keine Monatsabrechnungen vorhanden.')
+        ->assertSee('detail-layout__empty', false)
         ->assertSee('Alle Abrechnungen');
 });
 

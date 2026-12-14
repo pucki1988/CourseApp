@@ -58,6 +58,8 @@ it('shows only the next assigned appointment to a trainer and the general one to
 
     $this->actingAs($trainer);
     Livewire::test(NextCourseSlot::class)->assertSee('Eigener Kurs')->assertDontSee('Fremder Kurs')
+        ->assertSee('Datum')->assertSee('14.12.2026')->assertSee('Uhrzeit')
+        ->assertSee('11:00 Uhr')->assertSee('12:00 Uhr')
         ->assertSee('tableAction=slotCheckIn', false)->assertSee('Termindetails');
     $this->get('/admin')->assertOk()->assertSeeLivewire(NextCourseSlot::class);
 
