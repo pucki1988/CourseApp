@@ -30,7 +30,7 @@
                     @endif
                     @if ($checkInUrl)
                         <x-filament::button :href="$checkInUrl" tag="a" icon="heroicon-o-qr-code">
-                            Kamera-Check-in öffnen
+                            CheckIn 
                         </x-filament::button>
                     @endif
                 </div>
