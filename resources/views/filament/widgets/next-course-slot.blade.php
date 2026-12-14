@@ -9,6 +9,11 @@
                         – {{ $courseSlot->end_time->format('H:i') }} Uhr
                     @endif
                 </p>
+                @if ($detailsUrl)
+                    <x-filament::button :href="$detailsUrl" tag="a" color="gray" icon="heroicon-o-eye">
+                        Termindetails
+                    </x-filament::button>
+                @endif
                 @if ($checkInUrl)
                     <x-filament::button :href="$checkInUrl" tag="a" icon="heroicon-o-qr-code">
                         Kamera-Check-in öffnen

@@ -50,6 +50,12 @@ class NextCourseSlot extends Widget
 
         return [
             'courseSlot' => $slot,
+            'detailsUrl' => $slot && ($user->can('courses.manage') || Gate::allows('checkin', $slot))
+                ? CourseManagement::getUrl(parameters: [
+                    'tableAction' => 'slotDetails',
+                    'tableActionRecord' => $slot->getKey(),
+                ])
+                : null,
             'checkInUrl' => $slot && Gate::allows('checkin', $slot)
                 ? CourseManagement::getUrl(parameters: [
                     'tableAction' => 'slotCheckIn',

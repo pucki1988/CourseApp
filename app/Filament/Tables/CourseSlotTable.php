@@ -136,7 +136,7 @@ class CourseSlotTable
                 SelectFilter::make('period')->label('Zeitraum')
                     ->options(['upcoming' => 'Zukünftige', 'past' => 'Vergangene'])
                     ->placeholder('Alle')
-                    ->default(fn (): string => $page->defaultTableAction === 'slotCheckIn' ? 'all' : 'upcoming')
+                    ->default(fn (): string => in_array($page->defaultTableAction, ['slotCheckIn', 'slotDetails'], true) ? 'all' : 'upcoming')
                     ->query(fn (Builder $query, array $data): Builder => self::filterByPeriod($query, ($data['value'] ?? null) ?: 'all')),
                 SelectFilter::make('coach_id')->label('Trainer')
                     ->visible(fn (): bool => $page->canManageCourses())

@@ -509,7 +509,10 @@ berücksichtigt. Laufende Termine bleiben bis zu ihrer Endzeit sichtbar;
 Termine ohne Endzeit entfallen ab ihrem Beginn. Ohne passenden Termin wird
 ein Hinweis angezeigt. Der Schnellzugriff zum Kamera-Check-in erscheint nur
 mit der bestehenden Check-in-Berechtigung und öffnet die Terminaktion der
-Kursverwaltung mit ihren unveränderten serverseitigen Prüfungen.
+Kursverwaltung mit ihren unveränderten serverseitigen Prüfungen. Ein weiterer
+Schnellzugriff öffnet die bestehenden Termindetails für Kursverantwortliche
+oder zugeordnete Trainer mit Check-in-Berechtigung. Die bestehenden
+Zugriffsprüfungen und die Einschränkung der Abrechnungsdaten bleiben erhalten.
 Quelle: [NextCourseSlot](../app/Filament/Widgets/NextCourseSlot.php).
 
 **BR-ROL-08 – Zugangs-Token.** Beim Erstellen eines `CheckinToken` prüft
