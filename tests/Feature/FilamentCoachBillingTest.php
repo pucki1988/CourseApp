@@ -91,11 +91,15 @@ it('runs, recalculates and deletes coach billings for managers', function () {
 });
 
 it('limits coaches to their own billings and denies billing management', function () {
-    $trainer = billingUser(['courses.coachview']);
+    $trainer = billingUser([]);
     $coach = Coach::create(['name' => 'Trainer', 'active' => true, 'user_id' => $trainer->id]);
     $otherCoach = Coach::create(['name' => 'Andere', 'active' => true]);
     $own = billingFor($coach);
     $other = billingFor($otherCoach);
+    $own->items()->create([
+        'date' => '2026-02-12', 'course_title' => 'Eigene Position',
+        'participant_count' => 3, 'compensation' => 42.50,
+    ]);
     $this->actingAs($trainer);
 
     $this->get('/admin/courses')->assertOk()->assertSee('Meine Abrechnungen');
@@ -106,13 +110,40 @@ it('limits coaches to their own billings and denies billing management', functio
         ->assertTableActionHidden('rerunCoachBilling', $own)
         ->assertTableActionHidden('deleteCoachBilling', $own);
 
-    $unauthorized = billingUser([]);
-    Coach::create(['name' => 'Ohne Berechtigung', 'active' => true, 'user_id' => $unauthorized->id]);
-    $this->actingAs($unauthorized);
-    Livewire::test(CourseManagement::class)
-        ->assertDontSee('Meine Abrechnungen')
+    $component = Livewire::test(CourseManagement::class)
         ->call('setActiveTab', 'coach-billings')
-        ->assertForbidden();
+        ->mountTableAction('coachBillingDetails', $own);
+    expect($component->instance()->getMountedAction()->getModalContent()->render())->toContain('Eigene Position');
+
+    Livewire::test(CourseManagement::class)
+        ->call('setActiveTab', 'coach-billings')
+        ->mountTableAction('coachBillingDetails', $other)
+        ->assertActionNotMounted();
+    Livewire::withQueryParams([
+        'activeTab' => 'coach-billings',
+        'tableAction' => 'coachBillingDetails',
+        'tableActionRecord' => $other->id,
+    ])->test(CourseManagement::class)
+        ->call('mountDefaultActions')
+        ->assertActionNotMounted();
+
+    Livewire::test(CourseManagement::class)
+        ->call('setActiveTab', 'coach-billings')
+        ->mountTableAction('deleteCoachBilling', $own)
+        ->assertActionNotMounted();
+    Livewire::test(CourseManagement::class)
+        ->call('setActiveTab', 'coach-billings')
+        ->mountTableAction('rerunCoachBilling', $own)
+        ->assertActionNotMounted();
+    Livewire::test(CourseManagement::class)
+        ->call('setActiveTab', 'coach-billings')
+        ->mountTableAction('runCoachBilling')
+        ->assertActionNotMounted();
+    $this->assertDatabaseHas('coach_monthly_billings', ['id' => $own->id]);
+
+    $unauthorized = billingUser([]);
+    $this->actingAs($unauthorized);
+    $this->get('/admin/courses?activeTab=coach-billings')->assertForbidden();
 });
 
 it('reports a failed billing command instead of returning success', function () {

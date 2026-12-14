@@ -515,6 +515,16 @@ oder zugeordnete Trainer mit Check-in-Berechtigung. Die bestehenden
 Zugriffsprüfungen und die Einschränkung der Abrechnungsdaten bleiben erhalten.
 Quelle: [NextCourseSlot](../app/Filament/Widgets/NextCourseSlot.php).
 
+**BR-ROL-07b – Einsicht in Trainerabrechnungen.** In der Filament-Kursverwaltung
+dürfen Benutzer mit Trainerprofil ihre eigenen Monatsabrechnungen einschließlich
+Terminpositionen einsehen; ein zusätzliches Recht `courses.coachview` ist dafür
+nicht erforderlich. Benutzer mit `courses.manage` sehen alle Abrechnungen,
+auch wenn sie selbst ein Trainerprofil haben. Nur sie dürfen Abrechnungsläufe
+starten, Abrechnungen neu berechnen oder löschen. Das Dashboard zeigt denselben
+Berechtigten die höchstens drei neuesten Abrechnungsmonate entsprechend ihrer
+Sichtbarkeit und einen Link zur vollständigen Übersicht. Bei gleichem Monat
+entscheidet die absteigende Abrechnungs-ID über die Reihenfolge.
+
 **BR-ROL-08 – Zugangs-Token.** Beim Erstellen eines `CheckinToken` prüft
 das Model für eine Karte, dass noch kein Token für sie existiert, und für
 einen Benutzer, dass kein aktiver Token existiert. Fehlende Tokenwerte

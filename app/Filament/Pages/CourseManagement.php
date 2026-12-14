@@ -75,8 +75,7 @@ class CourseManagement extends Page implements HasTable
 
     public function canViewCoachBillings(): bool
     {
-        return $this->canManageCourses()
-            || (auth()->user()?->can('courses.coachview') && auth()->user()?->coach()->exists());
+        return static::canAccess();
     }
 
     public function scopeAccessibleCourses(Builder $query): Builder
@@ -191,6 +190,14 @@ class CourseManagement extends Page implements HasTable
     public function mount(): void
     {
         abort_unless(static::canAccess(), 403);
+
+        if (request()->query('activeTab') === 'coach-billings') {
+            abort_unless($this->canViewCoachBillings(), 403);
+            $this->activeTab = 'coach-billings';
+
+            return;
+        }
+
         if (! $this->canManageCourses() || in_array($this->defaultTableAction, ['slotCheckIn', 'slotDetails'], true)) {
             $this->activeTab = 'slots';
         }

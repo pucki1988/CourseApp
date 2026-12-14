@@ -24,15 +24,7 @@ class CoachBillingTable
     {
         abort_unless(CourseManagement::canAccess() && $page->canViewCoachBillings(), 403);
 
-        $query = CoachMonthlyBilling::query()->with('coach');
-        $coach = auth()->user()->coach;
-
-        // The existing billing view scopes even managers with a coach profile to that profile.
-        if ($coach) {
-            $query->where('coach_id', $coach->id);
-        }
-
-        return $query;
+        return CoachMonthlyBilling::query()->accessibleBy(auth()->user())->with('coach');
     }
 
     public static function configure(Table $table, CourseManagement $page): Table

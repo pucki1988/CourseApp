@@ -2,6 +2,8 @@
 
 namespace App\Models\Coach;
 
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -28,6 +30,15 @@ class CoachMonthlyBilling extends Model
         'mail_sent_at' => 'datetime',
         'total_compensation' => 'decimal:2',
     ];
+
+    public function scopeAccessibleBy(Builder $query, User $user): Builder
+    {
+        if ($user->can('courses.manage')) {
+            return $query;
+        }
+
+        return $query->whereHas('coach', fn (Builder $coach): Builder => $coach->where('user_id', $user->getKey()));
+    }
 
     public function coach(): BelongsTo
     {
