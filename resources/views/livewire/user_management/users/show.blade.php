@@ -8,7 +8,7 @@ use App\Models\CheckinToken;
 use App\Notifications\TestWebPushNotification;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
-use Throwable;
+
 
 new class extends Component {
 
