@@ -2,6 +2,7 @@
 
 use Binafy\LaravelDiscount\Enums\DiscountType;
 use Binafy\LaravelDiscount\Models\Discount;
+use App\Services\Course\CourseCouponService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Volt\Component;
@@ -22,6 +23,7 @@ new class extends Component {
     public string $expiresAt = '';
     public string $usageLimit = '';
     public string $usageLimitPerUser = '';
+    public array $slotIds = [];
 
     public function createCoupon(): void
     {
@@ -40,6 +42,8 @@ new class extends Component {
             'expiresAt' => array_filter(['nullable', 'date', $this->startsAt !== '' ? 'after:startsAt' : null]),
             'usageLimit' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
             'usageLimitPerUser' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
+            'slotIds' => ['array'],
+            'slotIds.*' => ['required', 'integer', 'distinct', Rule::exists('course_slots', 'id')],
         ]);
 
         Discount::query()->create([
@@ -47,12 +51,12 @@ new class extends Component {
             'code' => $data['code'],
             'type' => $data['type'],
             'value' => $data['type'] === 'buy_x_get_y' ? 0 : $data['value'],
-            'conditions' => $data['type'] === 'buy_x_get_y' ? array_filter([
+            'conditions' => app(CourseCouponService::class)->withSlotRestriction($data['type'] === 'buy_x_get_y' ? array_filter([
                 'buy' => (int) $data['buy'],
                 'get' => (int) $data['get'],
                 'get_discount_percentage' => (float) $data['getDiscountPercentage'],
                 'max_free_items' => filled($data['maxFreeItems'] ?? null) ? (int) $data['maxFreeItems'] : null,
-            ], fn ($value) => $value !== null) : null,
+            ], fn ($value) => $value !== null) : null, $data['slotIds']),
             'currency' => 'EUR',
             'starts_at' => $data['startsAt'] ?: null,
             'expires_at' => $data['expiresAt'] ?: null,
@@ -60,7 +64,7 @@ new class extends Component {
             'usage_limit_per_user' => $data['usageLimitPerUser'] ?: null,
         ]);
 
-        $this->reset('name', 'code', 'type', 'value', 'buy', 'get', 'getDiscountPercentage', 'maxFreeItems', 'startsAt', 'expiresAt', 'usageLimit', 'usageLimitPerUser');
+        $this->reset('name', 'code', 'type', 'value', 'buy', 'get', 'getDiscountPercentage', 'maxFreeItems', 'startsAt', 'expiresAt', 'usageLimit', 'usageLimitPerUser', 'slotIds');
         $this->resetPage();
         session()->flash('coupon_message', 'Coupon wurde erstellt.');
     }
@@ -77,7 +81,7 @@ new class extends Component {
 
     public function with(): array
     {
-        return ['coupons' => Discount::query()
+        return ['slotOptions' => app(CourseCouponService::class)->slotOptions(), 'coupons' => Discount::query()
             ->whereIn('type', [DiscountType::Percentage->value, DiscountType::Fixed->value, DiscountType::BuyXGetY->value])
             ->whereNotNull('code')->latest('id')->paginate(10)];
     }
@@ -113,6 +117,15 @@ new class extends Component {
             <flux:input wire:model="expiresAt" label="Gültig bis" type="datetime-local" />
             <flux:input wire:model="usageLimit" label="Maximale Einlösungen insgesamt" type="number" min="1" />
             <flux:input wire:model="usageLimitPerUser" label="Maximale Einlösungen pro Benutzer" type="number" min="1" />
+            <label>
+                <span>Freigeschaltete Termine (leer: alle Termine)</span>
+                <select wire:model="slotIds" multiple class="w-full rounded border">
+                    @foreach ($slotOptions as $id => $label)
+                        <option value="{{ $id }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('slotIds.*') <span>{{ $message }}</span> @enderror
+            </label>
             <div><flux:button type="submit" variant="primary" class="my-2" >Coupon erstellen</flux:button></div>
         </form>
 
@@ -120,6 +133,7 @@ new class extends Component {
             @forelse ($coupons as $coupon)
                 <div wire:key="coupon-{{ $coupon->id }}" class="border rounded-lg p-4">
                     <div class="font-semibold">{{ $coupon->name }} ({{ $coupon->code }})</div>
+                    <flux:text>Freigeschaltete Termine: {{ app(CourseCouponService::class)->slotRestrictionLabel($coupon) }}</flux:text>
                     <flux:text>
                         @if ($coupon->type === DiscountType::BuyXGetY)
                             <flux:badge size="sm">{{ $coupon->conditions['buy'] }} kaufen</flux:badge> <flux:badge size="sm">{{ $coupon->conditions['get'] }} mit {{ $coupon->conditions['get_discount_percentage'] ?? 100 }} % Rabatt erhalten</flux:badge> 

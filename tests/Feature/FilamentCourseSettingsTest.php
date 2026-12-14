@@ -5,6 +5,8 @@ use App\Filament\Pages\CourseSettings;
 use App\Models\Coach\Coach;
 use App\Models\Coach\CoachCompensationTier;
 use App\Models\Course\EquipmentItem;
+use App\Models\Course\Course;
+use App\Models\Course\CourseSlot;
 use App\Models\Course\SportType;
 use App\Models\Shop\Order;
 use App\Models\User;
@@ -25,6 +27,37 @@ function courseSettingsUser(array $permissions = ['courses.manage']): User
 
     return $user;
 }
+
+it('creates and displays a coupon restricted to course slots', function () {
+    $this->actingAs(courseSettingsUser());
+    $course = Course::create(['title' => 'Testkurs', 'booking_type' => 'per_slot']);
+    $slot = CourseSlot::create([
+        'course_id' => $course->id, 'date' => now()->addMonth()->toDateString(),
+        'price' => 10, 'capacity' => 10, 'status' => 'active',
+    ]);
+
+    Livewire::test(CourseSettings::class)
+        ->callAction(TestAction::make('createCoupon')->table(), data: [
+            'name' => 'Termincoupon', 'code' => 'TERMINE', 'type' => 'fixed',
+            'value' => '5', 'slot_ids' => [$slot->id],
+        ])->assertHasNoFormErrors();
+    $discount = Discount::where('code', 'TERMINE')->firstOrFail();
+    expect($discount->conditions['rules'])->toBe([['type' => 'course_slots', 'slot_ids' => [$slot->id]]]);
+    Livewire::test(CourseSettings::class)->assertSee('Testkurs');
+    $slotId = $slot->id;
+    $slot->delete();
+    Livewire::test(CourseSettings::class)->assertSee('Gelöschter Termin #'.$slotId);
+});
+
+it('rejects invalid coupon slot ids', function () {
+    $this->actingAs(courseSettingsUser());
+    Livewire::test(CourseSettings::class)
+        ->callAction(TestAction::make('createCoupon')->table(), data: [
+            'name' => 'Ungültig', 'code' => 'INVALID', 'type' => 'fixed',
+            'value' => '5', 'slot_ids' => [999999],
+        ])->assertHasFormErrors();
+    expect(Discount::where('code', 'INVALID')->exists())->toBeFalse();
+});
 
 it('provides all course settings through a single Filament page and redirects legacy pages', function () {
     $user = courseSettingsUser(['courses.manage', 'coaches.manage', 'coaches.view']);

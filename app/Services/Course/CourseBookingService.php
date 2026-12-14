@@ -67,6 +67,7 @@ class CourseBookingService
     public function bookWholeCourse(Course $course, ?Request $request = null)
     {
         return DB::transaction(function () use ($course, $request) {
+        $slots = $course->slots()->where('status', 'active')->lockForUpdate()->get();
         $bookingCount = $course->bookings()
             ->whereIn('status', ['paid', 'partially_refunded'])
             ->count();
@@ -94,7 +95,8 @@ class CourseBookingService
             $coupon = $couponService->redeem(
                 trim($request->input('coupon_code')),
                 $user,
-                [(int) round($price * 100)]
+                [(int) round($price * 100)],
+                $slots
             );
             $price -= $coupon['discount'] / 100;
         }
@@ -111,11 +113,7 @@ class CourseBookingService
             'booking_type' => $course->booking_type
         ]);
 
-        foreach ($course->slots as $slot) {
-
-            if ($slot->status !== 'active') {
-                continue; // überspringe inaktive Slots
-            }
+        foreach ($slots as $slot) {
 
             $booking->bookingSlots()->create([
                 'course_slot_id' => $slot->id,
@@ -195,7 +193,7 @@ class CourseBookingService
             if (filled($request->input('coupon_code'))) {
                 $couponService = app(CourseCouponService::class);
                 $prices = $couponService->pricesForSlots($course, $user, $createBookingSlots);
-                $coupon = $couponService->redeem(trim($request->input('coupon_code')), $user, $prices);
+                $coupon = $couponService->redeem(trim($request->input('coupon_code')), $user, $prices, $createBookingSlots);
                 $discountShares = $couponService->allocate($coupon['discount'], $prices);
                 foreach ($prices as $index => $price) {
                     $couponPrices[] = $price - $discountShares[$index];

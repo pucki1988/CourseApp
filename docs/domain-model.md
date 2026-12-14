@@ -241,6 +241,9 @@ Bei Kursbuchungen akzeptiert der Coupon-Service `fixed`, `percentage` und
 bezahlter Buchung und den Zahlungszuständen `failed`, `expired` oder
 `canceled` wieder frei. Eine allgemeine Freigabe bei jeder
 Buchungsstornierung ist damit nicht belegt.
+Ein Coupon kann über eine gespeicherte Condition auf `CourseSlot`-IDs
+beschränkt sein; alle gebuchten Termine müssen dann freigeschaltet sein.
+Die gespeicherten IDs bilden keine Datenbank-Fremdschlüssel.
 Quellen: [Account](../app/Models/Accounting/Account.php),
 [VoucherWalletService](../app/Services/Wallet/VoucherWalletService.php),
 [CourseCouponService](../app/Services/Course/CourseCouponService.php).

@@ -7,6 +7,14 @@ Optional lassen sich Gültigkeitszeitraum sowie Einlösungsgrenzen insgesamt und
 pro Benutzer festlegen. Coupon-Codes werden in Großbuchstaben gespeichert.
 Bestehende Gutscheine für Wallet-Guthaben sind davon unabhängig.
 
+Optional kann ein Coupon auf ausgewählte Kurstermine beschränkt werden. Nur
+wenn alle gebuchten Termine freigeschaltet sind, wird er angewendet; andernfalls
+wird der Coupon abgelehnt. Bei Ganzkursbuchungen müssen alle aktiven,
+automatisch mitgebuchten Termine freigeschaltet sein. Ohne Terminauswahl bleibt
+der Coupon uneingeschränkt. Gelöschte freigeschaltete Termine werden in der
+Verwaltung als gelöscht angezeigt; die übrigen Freigaben bleiben gültig. Eine
+leere oder ungültige gespeicherte Terminbedingung schaltet keinen Coupon frei.
+
 Für Buy X Get Y lässt sich der Rabatt für die Y-Termine als Prozentsatz
 festlegen (standardmäßig 100 %). Optional begrenzt „Maximal rabattierte Termine
 pro Buchung“ die Anzahl der Y-Termine, auf die der Rabatt innerhalb einer

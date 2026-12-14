@@ -8,6 +8,7 @@ use App\Models\Course\CourseSlot;
 use App\Models\User;
 use Binafy\LaravelDiscount\Enums\DiscountType;
 use Binafy\LaravelDiscount\Exceptions\DiscountException;
+use Binafy\LaravelDiscount\Exceptions\DiscountConditionFailedException;
 use Binafy\LaravelDiscount\Exceptions\DiscountExpiredException;
 use Binafy\LaravelDiscount\Exceptions\DiscountNotActiveException;
 use Binafy\LaravelDiscount\Exceptions\DiscountUsageLimitReachedException;
@@ -22,6 +23,59 @@ use Illuminate\Validation\ValidationException;
 
 class CourseCouponService
 {
+    public function slotOptions(?array $ids = null): array
+    {
+        $query = CourseSlot::query()->with('course')->orderBy('date')->orderBy('start_time');
+        if ($ids !== null) {
+            $query->whereIn('id', $ids);
+        }
+
+        return $query->get()
+            ->mapWithKeys(fn (CourseSlot $slot) => [
+                $slot->id => ($slot->course?->title ?? 'Gelöschter Kurs').' – '.$slot->date->format('d.m.Y').
+                    ($slot->start_time ? ' '.$slot->start_time->format('H:i') : ''),
+            ])->all();
+    }
+
+    public function slotRestrictionLabel(Discount $discount): string
+    {
+        $rules = ($discount->conditions ?? [])['rules'] ?? [];
+        if (! is_array($rules)) {
+            return 'Ungültige Couponbedingungen';
+        }
+
+        foreach ($rules as $rule) {
+            if (! is_array($rule) || ($rule['type'] ?? null) !== 'course_slots') {
+                continue;
+            }
+
+            $ids = $rule['slot_ids'] ?? null;
+            if (! is_array($ids) || $ids === []) {
+                return 'Ungültige Terminbeschränkung';
+            }
+
+            $options = $this->slotOptions(array_filter($ids, fn ($id) => is_int($id) && $id > 0));
+
+            return collect($ids)->map(fn ($id) => is_int($id) && $id > 0
+                ? ($options[$id] ?? 'Gelöschter Termin #'.$id)
+                : 'Ungültige Termin-ID')->implode(', ');
+        }
+
+        return 'Alle Termine';
+    }
+
+    public function withSlotRestriction(?array $conditions, array $slotIds): ?array
+    {
+        if ($slotIds === []) {
+            return $conditions;
+        }
+
+        $conditions ??= [];
+        $conditions['rules'][] = ['type' => 'course_slots', 'slot_ids' => array_map('intval', $slotIds)];
+
+        return $conditions;
+    }
+
     public function priceForCourse(Course $course, User $user): int
     {
         return max(0, (int) round(((float) $course->price - ($user->isMember() ? (float) $course->member_discount : 0)) * 100));
@@ -46,22 +100,22 @@ class CourseCouponService
      * @param  list<int>  $prices
      * @return array{code: string, discount: int, usage_id: int|null}
      */
-    public function preview(string $code, User $user, array $prices): array
+    public function preview(string $code, User $user, array $prices, iterable $slots = []): array
     {
         $discount = $this->findDiscount($code);
 
-        return $this->evaluate($discount, $user, $prices, false);
+        return $this->evaluate($discount, $user, $prices, false, $slots);
     }
 
     /**
      * @param  list<int>  $prices  Prices in cents after the member discount.
      * @return array{code: string, discount: int, usage_id: int|null}
      */
-    public function redeem(string $code, User $user, array $prices): array
+    public function redeem(string $code, User $user, array $prices, iterable $slots = []): array
     {
         $discount = $this->findDiscount($code, true);
 
-        return $this->evaluate($discount, $user, $prices, true);
+        return $this->evaluate($discount, $user, $prices, true, $slots);
     }
 
     private function findDiscount(string $code, bool $lock = false): Discount
@@ -82,10 +136,11 @@ class CourseCouponService
      * @param  list<int>  $prices
      * @return array{code: string, discount: int, usage_id: int|null}
      */
-    private function evaluate(Discount $discount, User $user, array $prices, bool $redeem): array
+    private function evaluate(Discount $discount, User $user, array $prices, bool $redeem, iterable $slots): array
     {
         $total = array_sum($prices);
         $usageId = null;
+        $payload = ['currency' => 'EUR', 'items' => collect($slots)];
 
         try {
             if ($redeem) {
@@ -94,11 +149,11 @@ class CourseCouponService
                     $total / 100,
                     $user,
                     quantity: count($prices),
-                    payload: ['currency' => 'EUR'],
+                    payload: $payload,
                 );
                 $amount = (int) round($result->discountAmount * 100);
             } else {
-                LaravelDiscount::validate($discount, $total / 100, $user, quantity: count($prices), payload: ['currency' => 'EUR']);
+                LaravelDiscount::validate($discount, $total / 100, $user, quantity: count($prices), payload: $payload);
                 $amount = (int) round(LaravelDiscount::calculate($discount, $total / 100, count($prices)) * 100);
             }
 
@@ -110,6 +165,10 @@ class CourseCouponService
             if ($redeem) {
                 $usageId = LaravelDiscount::redeem($discount, $user, $amount / 100)->getKey();
             }
+        } catch (DiscountConditionFailedException $e) {
+            throw ValidationException::withMessages(['coupon_code' => $e->getCondition() instanceof \App\Conditions\CourseSlotCondition
+                ? $e->getMessage()
+                : 'Eine oder mehrere Bedingungen für den Coupon sind nicht erfüllt.']);
         } catch (DiscountExpiredException $e) {
             throw ValidationException::withMessages(['coupon_code' => "Der Coupon {$e->getDiscount()->code} ist abgelaufen."]);
         } catch (DiscountNotActiveException $e) {

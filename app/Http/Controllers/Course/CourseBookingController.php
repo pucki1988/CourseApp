@@ -57,6 +57,7 @@ class CourseBookingController extends Controller
         $user = $request->user();
         if ($course->booking_type === 'per_course') {
             $prices = [$couponService->priceForCourse($course, $user)];
+            $slots = $course->slots()->where('status', 'active')->get();
         } else {
             $slots = CourseSlot::where('course_id', $course->id)
                 ->whereIn('id', $validated['slots'])
@@ -72,7 +73,7 @@ class CourseBookingController extends Controller
             $prices = $couponService->pricesForSlots($course, $user, $slots);
         }
 
-        $result = $couponService->preview($validated['coupon_code'], $user, $prices);
+        $result = $couponService->preview($validated['coupon_code'], $user, $prices, $slots);
 
         return response()->json([
             'coupon_code' => $result['code'],

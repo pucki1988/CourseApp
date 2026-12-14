@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Conditions\CourseSlotCondition;
 use Binafy\LaravelDiscount\Conditions\CategoryCondition;
 use Binafy\LaravelDiscount\Conditions\FirstPurchaseCondition;
 use Binafy\LaravelDiscount\Conditions\MinimumItemCountCondition;
@@ -100,6 +101,7 @@ return [
     */
     'conditions' => [
         'aliases' => [
+            'course_slots' => CourseSlotCondition::class,
             'category' => CategoryCondition::class,
             'first_purchase' => FirstPurchaseCondition::class,
             'minimum_item_count' => MinimumItemCountCondition::class,

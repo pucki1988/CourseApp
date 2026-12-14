@@ -480,3 +480,148 @@ test('management validates discount values and allows an expiry without a start'
         ->call('createCoupon')->assertHasNoErrors();
     expect(Discount::where('code', 'PERCENT')->exists())->toBeTrue();
 });
+
+test('slot restricted coupons require every selected slot in preview and booking', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $course = couponCourse();
+    $allowed = couponSlot($course, 10);
+    $alsoAllowed = couponSlot($course, 20);
+    $other = couponSlot($course, 30);
+    $discount = coupon(['conditions' => ['rules' => [
+        ['type' => 'course_slots', 'slot_ids' => [$allowed->id, $alsoAllowed->id]],
+    ]]]);
+    $url = '/api/booking/'.$course->id.'/coupon/validate';
+
+    $this->postJson($url, ['slots' => [$allowed->id, $alsoAllowed->id], 'coupon_code' => 'TEST'])
+        ->assertOk()->assertJsonFragment(['coupon_discount' => '5.00', 'total_price' => '25.00']);
+    $this->postJson($url, ['slots' => [$allowed->id, $other->id], 'coupon_code' => 'TEST'])
+        ->assertUnprocessable()->assertJsonValidationErrors('coupon_code');
+    $this->postJson($url, ['slots' => [$other->id], 'coupon_code' => 'TEST'])
+        ->assertUnprocessable()->assertJsonValidationErrors('coupon_code');
+    expect(fn () => app(CourseBookingService::class)->store(new Request([
+        'slots' => [$allowed->id, $other->id], 'coupon_code' => 'TEST',
+    ]), $course))->toThrow(ValidationException::class);
+    expect(CourseBooking::count())->toBe(0)->and($discount->fresh()->used_count)->toBe(0);
+
+    $booking = app(CourseBookingService::class)->store(new Request([
+        'slots' => [$allowed->id, $alsoAllowed->id], 'coupon_code' => 'TEST',
+    ]), $course);
+    expect($booking->total_price)->toBe('25.00')
+        ->and($booking->bookingSlots->sum('coupon_refund_price'))->toBe(25.0)
+        ->and($discount->fresh()->used_count)->toBe(1);
+});
+
+test('restricted coupons for whole courses require all active slots', function () {
+    $this->actingAs(User::factory()->create());
+    $course = couponCourse('per_course');
+    $first = couponSlot($course, 0);
+    $second = couponSlot($course, 0);
+    $inactive = couponSlot($course, 0);
+    $inactive->update(['status' => 'canceled']);
+    $coupon = coupon(['conditions' => ['rules' => [
+        ['type' => 'course_slots', 'slot_ids' => [$first->id]],
+    ]]]);
+    $url = '/api/booking/'.$course->id.'/coupon/validate';
+
+    $this->postJson($url, ['coupon_code' => 'TEST'])->assertUnprocessable()->assertJsonValidationErrors('coupon_code');
+    expect(fn () => app(CourseBookingService::class)->store(new Request(['coupon_code' => 'TEST']), $course))
+        ->toThrow(ValidationException::class);
+    expect($coupon->fresh()->used_count)->toBe(0);
+    $coupon->update(['conditions' => ['rules' => [
+        ['type' => 'course_slots', 'slot_ids' => [$first->id, $second->id]],
+    ]]]);
+    $this->postJson($url, ['coupon_code' => 'TEST'])->assertOk()
+        ->assertJsonFragment(['total_price' => '95.00']);
+    $booking = app(CourseBookingService::class)->store(new Request(['coupon_code' => 'TEST']), $course);
+    expect($booking->bookingSlots->pluck('course_slot_id')->sort()->values()->all())->toBe([$first->id, $second->id]);
+});
+
+test('missing and invalid slot restrictions fail closed while deleted slots remain visible', function () {
+    $user = User::factory()->create();
+    $course = couponCourse();
+    $slot = couponSlot($course, 10);
+    $removed = couponSlot($course, 20);
+    $coupon = coupon(['conditions' => ['rules' => [
+        ['type' => 'course_slots', 'slot_ids' => [$slot->id, $removed->id]],
+    ]]]);
+    $removedId = $removed->id;
+    $removed->delete();
+    $service = app(CourseCouponService::class);
+    expect($service->slotRestrictionLabel($coupon))->toContain('Gelöschter Termin #'.$removedId)
+        ->and($service->preview('TEST', $user, [1000], [$slot])['discount'])->toBe(500);
+
+    foreach ([[], ['1'], [0], null, ['invalid']] as $ids) {
+        $coupon->update(['conditions' => ['rules' => [['type' => 'course_slots', 'slot_ids' => $ids]]]]);
+        expect(fn () => $service->preview('TEST', $user, [1000], [$slot]))->toThrow(ValidationException::class);
+    }
+    $coupon->update(['conditions' => ['rules' => [['type' => 'course_slots', 'slot_ids' => [$slot->id]]]]]);
+    expect(fn () => $service->preview('TEST', $user, [1000]))->toThrow(ValidationException::class);
+});
+
+test('legacy coupon management stores slot restrictions alongside buy x get y conditions', function () {
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn ($user, $ability) => $ability === 'courses.manage' ? true : null);
+    $slot = couponSlot(couponCourse(), 10);
+    Volt::test('course_management.coupons.index')
+        ->set('name', 'Aktion')->set('code', 'aktion')->set('type', 'buy_x_get_y')
+        ->set('buy', '2')->set('get', '1')->set('slotIds', [(string) $slot->id])
+        ->call('createCoupon')->assertHasNoErrors();
+    $conditions = Discount::where('code', 'AKTION')->firstOrFail()->conditions;
+    expect($conditions['buy'])->toBe(2)
+        ->and($conditions['rules'])->toBe([['type' => 'course_slots', 'slot_ids' => [$slot->id]]]);
+});
+
+test('a restricted buy x get y coupon retains its calculation and exact refund shares', function () {
+    $this->actingAs(User::factory()->create());
+    $course = couponCourse();
+    $slots = [couponSlot($course, 10), couponSlot($course, 20), couponSlot($course, 30)];
+    $ids = array_column($slots, 'id');
+    coupon(['type' => 'buy_x_get_y', 'value' => 0, 'conditions' => [
+        'buy' => 2, 'get' => 1,
+        'rules' => [['type' => 'course_slots', 'slot_ids' => $ids]],
+    ]]);
+    $booking = app(CourseBookingService::class)->store(new Request(['slots' => $ids, 'coupon_code' => 'TEST']), $course);
+    expect($booking->coupon_discount)->toBe('20.00')
+        ->and($booking->bookingSlots->pluck('coupon_refund_price')->all())->toBe(['6.67', '13.33', '20.00']);
+});
+
+test('a whole course without active slots does not satisfy a slot restriction', function () {
+    $this->actingAs(User::factory()->create());
+    $course = couponCourse('per_course');
+    $slot = couponSlot($course, 0);
+    $slot->update(['status' => 'canceled']);
+    $coupon = coupon(['conditions' => ['rules' => [['type' => 'course_slots', 'slot_ids' => [$slot->id]]]]]);
+    $this->postJson('/api/booking/'.$course->id.'/coupon/validate', ['coupon_code' => 'TEST'])
+        ->assertUnprocessable()->assertJsonValidationErrors('coupon_code');
+    expect(fn () => app(CourseBookingService::class)->store(new Request(['coupon_code' => 'TEST']), $course))
+        ->toThrow(ValidationException::class);
+    expect($coupon->fresh()->used_count)->toBe(0);
+});
+
+test('legacy management rejects invalid slot ids', function () {
+    $this->actingAs(User::factory()->create());
+    Gate::before(fn ($user, $ability) => $ability === 'courses.manage' ? true : null);
+    Volt::test('course_management.coupons.index')
+        ->set('name', 'Ungültig')->set('code', 'INVALID')->set('value', '5')
+        ->set('slotIds', ['999999'])
+        ->call('createCoupon')->assertHasErrors(['slotIds.0']);
+    expect(Discount::where('code', 'INVALID')->exists())->toBeFalse();
+});
+
+test('slot restrictions are rechecked when booking after a successful preview', function () {
+    $this->actingAs(User::factory()->create());
+    $course = couponCourse();
+    $slot = couponSlot($course, 20);
+    $other = couponSlot($course, 20);
+    $coupon = coupon(['type' => 'percentage', 'value' => 25, 'conditions' => ['rules' => [
+        ['type' => 'course_slots', 'slot_ids' => [$slot->id]],
+    ]]]);
+    $payload = ['slots' => [$slot->id], 'coupon_code' => 'TEST'];
+    $this->postJson('/api/booking/'.$course->id.'/coupon/validate', $payload)
+        ->assertOk()->assertJsonFragment(['coupon_discount' => '5.00']);
+    $coupon->update(['conditions' => ['rules' => [['type' => 'course_slots', 'slot_ids' => [$other->id]]]]]);
+    expect(fn () => app(CourseBookingService::class)->store(new Request($payload), $course))
+        ->toThrow(ValidationException::class);
+    expect($coupon->fresh()->used_count)->toBe(0)->and(CourseBooking::count())->toBe(0);
+});

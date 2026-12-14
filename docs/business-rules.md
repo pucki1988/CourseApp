@@ -234,6 +234,17 @@ an das Rabattpaket und begrenzt den Rabatt auf den Gesamtpreis. Ein Rabatt
 von null wird abgelehnt.
 Quelle: [CourseCouponService](../app/Services/Course/CourseCouponService.php).
 
+**BR-BUC-06a – Terminbeschränkte Coupons.** Ist ein Coupon auf Kurstermine
+beschränkt, müssen bei Einzelterminbuchungen alle ausgewählten und bei
+Ganzkursbuchungen alle aktiven, mitgebuchten Kurstermine freigeschaltet sein.
+Andernfalls wird der Coupon abgelehnt. Eine leere oder ungültige Bedingung
+und eine Buchung ohne prüfbare Termine erfüllen die Bedingung nicht.
+Gelöschte freigeschaltete Termine bleiben in der Verwaltung sichtbar; andere
+Freigaben behalten ihre Gültigkeit. Coupons ohne Terminbedingung bleiben
+unbeschränkt.
+Quellen: [CourseSlotCondition](../app/Conditions/CourseSlotCondition.php),
+[CourseCouponService](../app/Services/Course/CourseCouponService.php).
+
 **BR-BUC-07 – Couponverteilung.** Bei Einzelterminen verteilt
 `CourseCouponService::allocate()` den Rabatt proportional in Cent auf die
 Preise; verbleibende Cent werden nach den größten Resten vergeben.

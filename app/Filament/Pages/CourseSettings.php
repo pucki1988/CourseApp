@@ -10,6 +10,7 @@ use App\Models\Course\SportType;
 use App\Models\User;
 use App\Rules\UniqueDiscountCode;
 use App\Services\Coach\CoachService;
+use App\Services\Course\CourseCouponService;
 use BeyondCode\Vouchers\Models\Voucher;
 use Binafy\LaravelDiscount\Enums\DiscountType;
 use Binafy\LaravelDiscount\Models\Discount;
@@ -34,6 +35,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 
 class CourseSettings extends Page implements HasTable
@@ -146,6 +148,9 @@ class CourseSettings extends Page implements HasTable
             ->columns([
                 TextColumn::make('name')->label('Name')->searchable()->sortable(),
                 TextColumn::make('code')->label('Code')->searchable()->copyable(),
+                TextColumn::make('course_slots')
+                    ->label('Freigeschaltete Termine')
+                    ->state(fn (Discount $record): string => app(CourseCouponService::class)->slotRestrictionLabel($record)),
                 TextColumn::make('type')
                     ->label('Rabatt')
                     ->state(fn (Discount $record): string => $record->type === DiscountType::BuyXGetY
@@ -214,6 +219,13 @@ class CourseSettings extends Page implements HasTable
                             ->integer()->minValue(1)->maxValue(100000)
                             ->visible(fn (Get $get): bool => $get('type') === 'buy_x_get_y')
                             ->helperText('Leer lassen für unbegrenzt'),
+                        Select::make('slot_ids')
+                            ->label('Freigeschaltete Termine')
+                            ->multiple()
+                            ->searchable()
+                            ->options(fn (): array => app(CourseCouponService::class)->slotOptions())
+                            ->nestedRecursiveRules(['integer', 'distinct', Rule::exists('course_slots', 'id')])
+                            ->helperText('Leer lassen, damit der Coupon für alle Termine gilt.'),
                         DateTimePicker::make('starts_at')->label('Gültig ab')->seconds(false),
                         DateTimePicker::make('expires_at')->label('Gültig bis')->seconds(false)->after('starts_at'),
                         TextInput::make('usage_limit')->label('Maximale Einlösungen insgesamt')
@@ -229,12 +241,12 @@ class CourseSettings extends Page implements HasTable
                             'code' => strtoupper(trim($data['code'])),
                             'type' => $data['type'],
                             'value' => $data['type'] === 'buy_x_get_y' ? 0 : $data['value'],
-                            'conditions' => $data['type'] === 'buy_x_get_y' ? array_filter([
+                            'conditions' => app(CourseCouponService::class)->withSlotRestriction($data['type'] === 'buy_x_get_y' ? array_filter([
                                 'buy' => (int) $data['buy'],
                                 'get' => (int) $data['get'],
                                 'get_discount_percentage' => (float) $data['get_discount_percentage'],
                                 'max_free_items' => filled($data['max_free_items'] ?? null) ? (int) $data['max_free_items'] : null,
-                            ], fn ($value): bool => $value !== null) : null,
+                            ], fn ($value): bool => $value !== null) : null, $data['slot_ids'] ?? []),
                             'currency' => 'EUR',
                             'starts_at' => $data['starts_at'] ?? null,
                             'expires_at' => $data['expires_at'] ?? null,
