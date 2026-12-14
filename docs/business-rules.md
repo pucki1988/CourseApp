@@ -321,6 +321,13 @@ Trainerzuordnung beziehungsweise Kursverwaltungsrecht, die
 `checkin`-Policy, einen aktiven Kurstermin, eine `booked`-Position und
 eine Buchung mit Status `paid` oder `partially_refunded`. Der Service
 setzt `checked_in_at` nur einmal und bucht dabei einen Sportpunkt.
+Der Check-in erfolgt in der Terminübersicht über einen QR-Kamera-Dialog
+oder manuell bei einem Teilnehmer in den Termindetails; in der
+Buchungsdetailansicht wird nur der Check-in-Status angezeigt. Berechtigte
+Trainer erhalten Zugriff auf die Termindetails ihrer zugeordneten Kurse,
+ohne Zugriff auf die dortigen Abrechnungsdaten. Für den QR-Check-in gelten
+dieselben Prüfungen wie für den manuellen Check-in. Akzeptiert werden aktive
+Benutzer-Tokens und Tokens aktiver, einem Benutzer zugeordneter Karten.
 Quellen: [CourseManagement](../app/Filament/Pages/CourseManagement.php),
 [CourseBookingSlotService](../app/Services/Course/CourseBookingSlotService.php).
 

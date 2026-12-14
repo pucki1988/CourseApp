@@ -152,16 +152,33 @@ class CourseSlotTable
             ->recordActions([
                 ActionGroup::make([
                 Action::make('slotDetails')->label('Details')
-                    ->visible(fn (): bool => $page->canManageCourses())
+                    ->visible(fn (CourseSlot $record): bool => $page->canAccessSlot($record)
+                        && ($page->canManageCourses() || Gate::allows('checkin', $record)))
                     ->modalWidth('5xl')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Schließen')
                     ->modalContent(function (CourseSlot $record) use ($page) {
-                        abort_unless($page->canManageCourses(), 403);
+                        abort_unless($page->canAccessSlot($record)
+                            && ($page->canManageCourses() || Gate::allows('checkin', $record)), 403);
 
                         return view('filament.pages.course-slot-details', [
                             'slot' => $record->load(['course.coach.compensationTiers', 'bookingSlots.booking.user', 'reminders']),
+                            'canManageCourses' => $page->canManageCourses(),
                         ]);
+                    }),
+                Action::make('slotCheckIn')->label('Check-in')
+                    ->icon('heroicon-o-qr-code')
+                    ->visible(fn (CourseSlot $record): bool => $record->status === 'active'
+                        && $page->canAccessSlot($record) && Gate::allows('checkin', $record))
+                    ->modalHeading('Check-in per QR-Code')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Schließen')
+                    ->modalContent(function (CourseSlot $record) use ($page) {
+                        abort_unless($page->canAccessSlot($record), 403);
+                        Gate::authorize('checkin', $record);
+                        abort_unless($record->status === 'active', 409);
+
+                        return view('filament.pages.course-slot-checkin', ['slot' => $record->load('course')]);
                     }),
                 Action::make('reschedule')->label('Verschieben')
                     ->visible(fn (CourseSlot $record): bool => $page->canManageCourses()

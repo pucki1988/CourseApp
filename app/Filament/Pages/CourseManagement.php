@@ -5,12 +5,16 @@ namespace App\Filament\Pages;
 use App\Filament\Tables\CoachBillingTable;
 use App\Filament\Tables\CourseSlotTable;
 use App\Models\Accounting\Account;
+use App\Models\CheckinToken;
 use App\Models\Coach\Coach;
 use App\Models\Course\Course;
 use App\Models\Course\CourseBooking;
 use App\Models\Course\CourseBookingSlot;
+use App\Models\Course\CourseSlot;
 use App\Models\Course\EquipmentItem;
 use App\Models\Course\SportType;
+use App\Models\Member\Card;
+use App\Models\User;
 use App\Services\Course\CourseBookingSlotService;
 use App\Services\Course\CourseService;
 use Filament\Actions\Action;
@@ -84,32 +88,92 @@ class CourseManagement extends Page implements HasTable
         return $query->whereHas('coach', fn (Builder $coach): Builder => $coach->where('user_id', auth()->id()));
     }
 
-    public function checkInBookingSlot(int $bookingSlotId): void
+    public function canAccessSlot(CourseSlot $slot): bool
     {
-        abort_unless(static::canAccess(), 403);
-
-        $bookingSlot = CourseBookingSlot::query()
-            ->with(['slot.course', 'booking.user'])
-            ->findOrFail($bookingSlotId);
-        $slot = $bookingSlot->slot;
-
-        if (! $this->canManageCourses()
-            && ! Course::query()
+        return static::canAccess() && ($this->canManageCourses()
+            || Course::query()
                 ->whereKey($slot->course_id)
                 ->whereHas('coach', fn (Builder $coach): Builder => $coach->where('user_id', auth()->id()))
-                ->exists()) {
-            abort(404);
-        }
+                ->exists());
+    }
+
+    private function checkInSlotContext(string $actionName): CourseSlot
+    {
+        abort_unless(static::canAccess() && $this->activeTab === 'slots', 403);
+        $action = $this->getMountedAction();
+        abort_unless($action !== null && $action->getName() === $actionName, 403);
+        $slot = $action->getRecord();
+        abort_unless($slot instanceof CourseSlot && $this->canAccessSlot($slot), 403);
         Gate::authorize('checkin', $slot);
 
+        return $slot;
+    }
+
+    public function checkInBookingSlot(int $bookingSlotId): void
+    {
+        $slot = $this->checkInSlotContext('slotDetails');
+        $bookingSlot = $slot->bookingSlots()->with('booking')->findOrFail($bookingSlotId);
+        $this->performCheckIn($slot, $bookingSlot);
+    }
+
+    public function scanCheckIn(string $value): void
+    {
+        $slot = $this->checkInSlotContext('slotCheckIn');
+        $token = CheckinToken::query()
+            ->active()
+            ->where('token', trim($value))
+            ->whereIn('tokenable_type', [User::class, Card::class])
+            ->first();
+
+        if (! $token) {
+            $this->checkInError('QR-Code ungültig oder Token nicht aktiv.');
+
+            return;
+        }
+
+        $userId = $token->tokenable_id;
+        if ($token->tokenable_type === Card::class) {
+            $card = Card::query()->with('member')->find($token->tokenable_id);
+            if (! $card || ! $card->active || $card->revoked_at !== null || ! $card->member?->user_id) {
+                $this->checkInError('Karte ist gesperrt oder keinem Benutzer zugeordnet.');
+
+                return;
+            }
+            $userId = $card->member->user_id;
+        }
+
+        $bookingSlot = $slot->bookingSlots()
+            ->with('booking')
+            ->whereHas('booking', fn (Builder $query): Builder => $query
+                ->where('user_id', $userId)
+                ->whereIn('status', ['paid', 'partially_refunded']))
+            ->where('status', 'booked')
+            ->orderByRaw('checked_in_at IS NOT NULL')
+            ->first();
+
+        if (! $bookingSlot) {
+            $this->checkInError('Keine gültige Buchung für diesen Termin.');
+
+            return;
+        }
+
+        $this->performCheckIn($slot, $bookingSlot);
+    }
+
+    private function performCheckIn(CourseSlot $slot, CourseBookingSlot $bookingSlot): void
+    {
+        $slot->refresh();
+        $bookingSlot->refresh()->load('booking');
         if ($slot->status !== 'active'
             || $bookingSlot->status !== 'booked'
             || ! \in_array($bookingSlot->booking->status, ['paid', 'partially_refunded'], true)) {
-            Notification::make()
-                ->title('Check-in nicht möglich')
-                ->body('Die Buchung ist nicht aktiv oder nicht bezahlt.')
-                ->danger()
-                ->send();
+            $this->checkInError('Der Termin oder die Buchung ist nicht aktiv oder nicht bezahlt.');
+
+            return;
+        }
+
+        if ($bookingSlot->checked_in_at !== null) {
+            $this->checkInError('Teilnehmer wurde bereits eingecheckt.');
 
             return;
         }
@@ -117,6 +181,11 @@ class CourseManagement extends Page implements HasTable
         app(CourseBookingSlotService::class)->checkIn($bookingSlot);
 
         Notification::make()->title('Check-in erfolgreich')->success()->send();
+    }
+
+    private function checkInError(string $message): void
+    {
+        Notification::make()->title('Check-in nicht möglich')->body($message)->danger()->send();
     }
 
     public function mount(): void

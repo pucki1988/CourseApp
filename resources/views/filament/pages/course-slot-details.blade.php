@@ -41,7 +41,7 @@
         </dl>
     </x-filament::section>
 
-    <x-filament::section heading="Auslastung & Abrechnung">
+    <x-filament::section :heading="$canManageCourses ? 'Auslastung & Abrechnung' : 'Teilnahme'">
         <dl class="detail-layout__summary">
             <div class="rounded-lg border border-gray-200 p-3 dark:border-white/10">
                 <dt class="text-xs font-medium text-gray-500">Zusagen</dt>
@@ -51,6 +51,7 @@
                 <dt class="text-xs font-medium text-gray-500">Eingecheckt</dt>
                 <dd class="mt-1 text-lg font-semibold">{{ $booked->whereNotNull('checked_in_at')->count() }}</dd>
             </div>
+            @if ($canManageCourses)
             <div class="rounded-lg border border-gray-200 p-3 dark:border-white/10">
                 <dt class="text-xs font-medium text-gray-500">Umsatz</dt>
                 <dd class="mt-1 text-lg font-semibold">{{ number_format($revenue, 2, ',', '.') }} €</dd>
@@ -69,6 +70,7 @@
                     {{ $compensation === null ? '–' : number_format($compensation, 2, ',', '.') . ' €' }}
                 </dd>
             </div>
+            @endif
         </dl>
     </x-filament::section>
 
@@ -88,15 +90,25 @@
                     <div>
                         <p class="detail-layout__item-title">{{ $bookingSlot->booking->user->name }}</p>
                         <p class="detail-layout__item-meta">
-                            {{ number_format($bookingSlot->price, 2, ',', '.') }} €
+                            @if ($canManageCourses)
+                                {{ number_format($bookingSlot->price, 2, ',', '.') }} €
+                            @endif
                             @if ($bookingSlot->checked_in_at)
-                                · Eingecheckt {{ $bookingSlot->checked_in_at->format('d.m.Y H:i') }}
+                                @if ($canManageCourses) · @endif Eingecheckt {{ $bookingSlot->checked_in_at->format('d.m.Y H:i') }}
                             @else
-                                · Noch nicht eingecheckt
+                                @if ($canManageCourses) · @endif Noch nicht eingecheckt
                             @endif
                         </p>
                     </div>
-                    <x-filament::badge :color="$bookingColor">{{ $bookingStatus }}</x-filament::badge>
+                    <div class="flex items-center gap-2">
+                        <x-filament::badge :color="$bookingColor">{{ $bookingStatus }}</x-filament::badge>
+                        @if (! $bookingSlot->checked_in_at && $bookingSlot->status === 'booked' && $slot->status === 'active' && \Illuminate\Support\Facades\Gate::allows('checkin', $slot))
+                            <x-filament::button size="xs" wire:click="checkInBookingSlot({{ $bookingSlot->id }})"
+                                :disabled="! \in_array($bookingSlot->booking->status, ['paid', 'partially_refunded'], true)">
+                                Check-in
+                            </x-filament::button>
+                        @endif
+                    </div>
                 </div>
             @empty
                 <p class="detail-layout__empty">Keine Buchungen vorhanden.</p>

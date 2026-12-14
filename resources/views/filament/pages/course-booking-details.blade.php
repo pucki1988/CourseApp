@@ -150,14 +150,6 @@
 
                     @if ($bookingSlot->checked_in_at)
                         <x-filament::badge color="success">Eingecheckt</x-filament::badge>
-                    @elseif ($bookingSlot->status === 'booked' && $bookingSlot->slot->status === 'active' && \Illuminate\Support\Facades\Gate::allows('checkin', $bookingSlot->slot))
-                        <x-filament::button
-                            size="xs"
-                            wire:click="checkInBookingSlot({{ $bookingSlot->id }})"
-                            :disabled="! \in_array($booking->status, ['paid', 'partially_refunded'], true)"
-                        >
-                            Check-in
-                        </x-filament::button>
                     @else
                         <x-filament::badge color="gray">
                             {{ $bookingSlot->status === 'booked' ? 'Noch nicht eingecheckt' : ucfirst(str_replace('_', ' ', $bookingSlot->status)) }}

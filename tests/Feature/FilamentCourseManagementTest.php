@@ -4,11 +4,12 @@ use App\Filament\Pages\CourseManagement;
 use App\Models\Accounting\Account;
 use App\Models\Coach\Coach;
 use App\Models\Course\Course;
-use App\Models\Course\CourseBookingSlot;
 use App\Models\Course\EquipmentItem;
 use App\Models\Course\SportType;
+use App\Models\Loyalty\LoyaltyAccount;
+use App\Models\Member\Card;
+use App\Models\Member\Member;
 use App\Models\User;
-use App\Services\Course\CourseBookingSlotService;
 use App\Services\Course\CourseService;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -407,7 +408,7 @@ it('shows appointment bookings, reminders and settlement in filament', function 
     );
 });
 
-it('shows bookings in their own tab and allows authorized paid check-ins', function () {
+it('shows bookings without offering check-in in booking details', function () {
     $this->actingAs(courseManager(['courses.manage', 'courseslots.checkin']));
     $course = filamentCourse();
     $slot = $course->slots()->create([
@@ -476,12 +477,6 @@ it('shows bookings in their own tab and allows authorized paid check-ins', funct
         'status' => 'booked',
     ]);
 
-    $service = Mockery::mock(CourseBookingSlotService::class);
-    $service->shouldReceive('checkIn')
-        ->once()
-        ->with(Mockery::on(fn (CourseBookingSlot $checkedInSlot): bool => $checkedInSlot->is($bookingSlot)));
-    $this->app->instance(CourseBookingSlotService::class, $service);
-
     $component = Livewire::test(CourseManagement::class)
         ->call('setActiveTab', 'bookings')
         ->assertCanSeeTableRecords([$booking, $unpaidBooking])
@@ -503,7 +498,6 @@ it('shows bookings in their own tab and allows authorized paid check-ins', funct
         'detail-layout__pair',
         'Gebuchte Termine',
         '12:00',
-        'Check-in',
         'Zahlungen',
         'mollie',
         'ideal',
@@ -521,10 +515,155 @@ it('shows bookings in their own tab and allows authorized paid check-ins', funct
         '8,00 €',
     );
 
-    $component->call('checkInBookingSlot', $bookingSlot->id)
+    expect($content)->not->toContain('wire:click="checkInBookingSlot');
+    $component->call('checkInBookingSlot', $bookingSlot->id)->assertForbidden();
+});
+
+function checkInFixture(array $courseAttributes = [], string $bookingStatus = 'paid'): array
+{
+    $account = LoyaltyAccount::create(['type' => 'user']);
+    $participant = User::factory()->create(['loyalty_account_id' => $account->id]);
+    $course = filamentCourse($courseAttributes);
+    $slot = $course->slots()->create([
+        'date' => now()->addDay()->toDateString(),
+        'start_time' => '12:00',
+        'end_time' => '13:00',
+        'status' => 'active',
+    ]);
+    $booking = $course->bookings()->create([
+        'user_id' => $participant->id,
+        'total_price' => 10,
+        'booking_type' => 'per_slot',
+        'status' => $bookingStatus,
+    ]);
+    $bookingSlot = $slot->bookingSlots()->create([
+        'course_booking_id' => $booking->id,
+        'price' => 10,
+        'status' => 'booked',
+    ]);
+
+    return [$slot, $bookingSlot, $participant, $account, $booking];
+}
+
+it('checks in manually only from the matching appointment details and awards points once', function () {
+    $this->actingAs(courseManager(['courses.manage', 'courseslots.checkin']));
+    [$slot, $bookingSlot, , $account] = checkInFixture();
+    [, $otherBookingSlot] = checkInFixture();
+
+    $component = Livewire::test(CourseManagement::class)
+        ->call('setActiveTab', 'slots')
+        ->mountTableAction('slotDetails', $slot);
+    expect($component->instance()->getMountedAction()->getModalContent()->render())
+        ->toContain('wire:click="checkInBookingSlot('.$bookingSlot->id.')"');
+    $component->call('checkInBookingSlot', $otherBookingSlot->id)->assertNotFound();
+
+    Livewire::test(CourseManagement::class)
+        ->call('setActiveTab', 'slots')
+        ->mountTableAction('slotDetails', $slot)
+        ->call('checkInBookingSlot', $bookingSlot->id)
         ->assertNotified('Check-in erfolgreich')
-        ->call('checkInBookingSlot', $unpaidBookingSlot->id)
+        ->call('checkInBookingSlot', $bookingSlot->id)
         ->assertNotified('Check-in nicht möglich');
+
+    expect($bookingSlot->fresh()->checked_in_at)->not->toBeNull()
+        ->and($account->transactions()->count())->toBe(1)
+        ->and((int) $account->balance())->toBe(1)
+        ->and($otherBookingSlot->fresh()->checked_in_at)->toBeNull();
+});
+
+it('scans active user and card tokens only for the selected appointment', function () {
+    $this->actingAs(courseManager(['courses.manage', 'courseslots.checkin']));
+    [$slot, $bookingSlot, $participant, $account] = checkInFixture();
+    [$otherSlot, , $otherUser] = checkInFixture();
+    $member = Member::create([
+        'user_id' => $participant->id, 'first_name' => 'Test', 'last_name' => 'Person',
+        'birth_date' => '1990-01-01', 'entry_date' => '2020-01-01', 'external_id' => 'CHECKIN-1',
+        'city' => 'Berlin', 'zip_code' => '10115', 'street' => 'Teststrasse 1', 'gender' => 'female',
+    ]);
+    $card = Card::create(['member_id' => $member->id, 'active' => true]);
+    $component = Livewire::test(CourseManagement::class)
+        ->call('setActiveTab', 'slots')
+        ->assertTableActionVisible('slotCheckIn', $slot)
+        ->mountTableAction('slotCheckIn', $slot);
+    expect($component->instance()->getMountedAction()->getModalContent()->render())
+        ->toContain('course-slot-qr-reader-'.$slot->id, 'scanCheckIn', 'Kamerazugriff');
+
+    $component->call('scanCheckIn', 'invalid')->assertNotified('Check-in nicht möglich')
+        ->call('scanCheckIn', $otherUser->checkinToken->token)->assertNotified('Check-in nicht möglich');
+    expect($bookingSlot->fresh()->checked_in_at)->toBeNull();
+
+    $card->revoke();
+    $component->call('scanCheckIn', $card->checkinToken->token)->assertNotified('Check-in nicht möglich');
+    $card->update(['active' => true, 'revoked_at' => null]);
+    $card->checkinToken->revoke();
+    $component->call('scanCheckIn', $card->checkinToken->token)->assertNotified('Check-in nicht möglich');
+    $participant->checkinToken->revoke();
+    $component->call('scanCheckIn', $participant->checkinToken->token)->assertNotified('Check-in nicht möglich');
+    expect($bookingSlot->fresh()->checked_in_at)->toBeNull();
+
+    $activeToken = $participant->issueCheckinToken()->token;
+    $component->call('scanCheckIn', $activeToken)->assertNotified('Check-in erfolgreich')
+        ->call('scanCheckIn', $activeToken)->assertNotified('Check-in nicht möglich');
+    expect($account->transactions()->count())->toBe(1)
+        ->and($otherSlot->bookingSlots()->first()->checked_in_at)->toBeNull();
+
+    [$cardSlot, $cardBooking, $cardUser, $cardAccount] = checkInFixture();
+    $cardMember = Member::create([
+        'user_id' => $cardUser->id, 'first_name' => 'Karte', 'last_name' => 'Test',
+        'birth_date' => '1990-01-01', 'entry_date' => '2020-01-01', 'external_id' => 'CHECKIN-2',
+        'city' => 'Berlin', 'zip_code' => '10115', 'street' => 'Teststrasse 1', 'gender' => 'female',
+    ]);
+    $activeCard = Card::create(['member_id' => $cardMember->id, 'active' => true]);
+    Livewire::test(CourseManagement::class)
+        ->call('setActiveTab', 'slots')
+        ->mountTableAction('slotCheckIn', $cardSlot)
+        ->call('scanCheckIn', $activeCard->checkinToken->token)
+        ->assertNotified('Check-in erfolgreich');
+    expect($cardBooking->fresh()->checked_in_at)->not->toBeNull()
+        ->and($cardAccount->transactions()->count())->toBe(1);
+});
+
+it('rejects invalid check-in states and unauthorized appointment access', function () {
+    $trainer = courseManager(['courseslots.checkin']);
+    $coach = Coach::create(['name' => 'Trainer', 'active' => true, 'user_id' => $trainer->id]);
+    [$slot, $bookingSlot, $participant, $account, $booking] = checkInFixture(['coach_id' => $coach->id], 'pending');
+    [$foreignSlot] = checkInFixture();
+    $this->actingAs($trainer);
+
+    $component = Livewire::test(CourseManagement::class)
+        ->assertCanNotSeeTableRecords([$foreignSlot])
+        ->assertTableActionVisible('slotDetails', $slot)
+        ->assertTableActionVisible('slotCheckIn', $slot)
+        ->mountTableAction('slotDetails', $slot);
+    $content = $component->instance()->getMountedAction()->getModalContent()->render();
+    expect($content)->toContain('Teilnahme')->not->toContain('Umsatz', 'Trainervergütung');
+    $component->call('checkInBookingSlot', $bookingSlot->id)->assertNotified('Check-in nicht möglich');
+
+    $booking->update(['status' => 'paid']);
+    $bookingSlot->update(['status' => 'canceled']);
+    Livewire::test(CourseManagement::class)
+        ->mountTableAction('slotCheckIn', $slot)
+        ->call('scanCheckIn', $participant->checkinToken->token)
+        ->assertNotified('Check-in nicht möglich');
+    $bookingSlot->update(['status' => 'booked']);
+    $slot->update(['status' => 'canceled']);
+    Livewire::test(CourseManagement::class)
+        ->mountTableAction('slotDetails', $slot)
+        ->call('checkInBookingSlot', $bookingSlot->id)
+        ->assertNotified('Check-in nicht möglich');
+    expect($account->transactions()->count())->toBe(0);
+
+    $slot->update(['status' => 'active']);
+    $booking->update(['status' => 'partially_refunded']);
+    Livewire::test(CourseManagement::class)
+        ->mountTableAction('slotCheckIn', $slot)
+        ->call('scanCheckIn', $participant->checkinToken->token)
+        ->assertNotified('Check-in erfolgreich');
+    expect($account->transactions()->count())->toBe(1);
+
+    $trainer->revokePermissionTo('courseslots.checkin');
+    Livewire::test(CourseManagement::class)->assertTableActionHidden('slotDetails', $slot);
+    Livewire::test(CourseManagement::class)->call('scanCheckIn', $participant->checkinToken->token)->assertForbidden();
 });
 
 it('limits the booking tab to the authenticated users own bookings', function () {
