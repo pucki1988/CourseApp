@@ -191,7 +191,7 @@ class CourseManagement extends Page implements HasTable
     public function mount(): void
     {
         abort_unless(static::canAccess(), 403);
-        if (! $this->canManageCourses()) {
+        if (! $this->canManageCourses() || $this->defaultTableAction === 'slotCheckIn') {
             $this->activeTab = 'slots';
         }
     }

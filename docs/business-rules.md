@@ -322,8 +322,9 @@ Trainerzuordnung beziehungsweise Kursverwaltungsrecht, die
 eine Buchung mit Status `paid` oder `partially_refunded`. Der Service
 setzt `checked_in_at` nur einmal und bucht dabei einen Sportpunkt.
 Der Check-in erfolgt in der Terminübersicht über einen QR-Kamera-Dialog
-oder manuell bei einem Teilnehmer in den Termindetails; in der
-Buchungsdetailansicht wird nur der Check-in-Status angezeigt. Berechtigte
+oder manuell bei einem Teilnehmer in den Termindetails. Das Dashboard bietet
+berechtigten Benutzern einen direkten Einstieg in denselben QR-Kamera-Dialog;
+in der Buchungsdetailansicht wird nur der Check-in-Status angezeigt. Berechtigte
 Trainer erhalten Zugriff auf die Termindetails ihrer zugeordneten Kurse,
 ohne Zugriff auf die dortigen Abrechnungsdaten. Für den QR-Check-in gelten
 dieselben Prüfungen wie für den manuellen Check-in. Akzeptiert werden aktive
@@ -498,6 +499,18 @@ Quelle: [CourseSlotPolicy](../app/Policies/CourseSlotPolicy.php).
 schränkt `scopeAccessibleCourses()` auf Kurse ein, deren Trainer dem
 angemeldeten Benutzer zugeordnet ist.
 Quelle: [CourseManagement](../app/Filament/Pages/CourseManagement.php).
+
+**BR-ROL-07a – Nächster Kurstermin im Dashboard.** Das Dashboard zeigt
+Benutzern mit `courses.manage` den allgemein nächsten aktiven Kurstermin,
+anderen Benutzern mit Trainerprofil nur den nächsten Termin eines ihnen
+zugeordneten Kurses. `courses.manage` hat Vorrang, auch bei vorhandenem
+Trainerprofil. Termine ohne Startzeit und abgesagte Termine werden nicht
+berücksichtigt. Laufende Termine bleiben bis zu ihrer Endzeit sichtbar;
+Termine ohne Endzeit entfallen ab ihrem Beginn. Ohne passenden Termin wird
+ein Hinweis angezeigt. Der Schnellzugriff zum Kamera-Check-in erscheint nur
+mit der bestehenden Check-in-Berechtigung und öffnet die Terminaktion der
+Kursverwaltung mit ihren unveränderten serverseitigen Prüfungen.
+Quelle: [NextCourseSlot](../app/Filament/Widgets/NextCourseSlot.php).
 
 **BR-ROL-08 – Zugangs-Token.** Beim Erstellen eines `CheckinToken` prüft
 das Model für eine Karte, dass noch kein Token für sie existiert, und für
