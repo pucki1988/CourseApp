@@ -93,6 +93,17 @@ it('shows member details and links to the old editable view', function () {
         ->assertSee(MemberManagement::getUrl());
 });
 
+it('shows members without an entry date in both detail views', function () {
+    $member = memberForFilament(['entry_date' => null, 'left_at' => '2025-01-01']);
+    $this->actingAs(memberManager())
+        ->get(MemberDetails::getUrl(['member' => $member]))
+        ->assertOk()
+        ->assertSee('Eintritt');
+    $this->get(route('member_management.members.show', $member))
+        ->assertOk()
+        ->assertSee('Eintritt');
+});
+
 it('requires both member permissions for panel and detail access', function () {
     $manager = memberManager(['members.manage']);
     $member = memberForFilament();

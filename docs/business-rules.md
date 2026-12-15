@@ -109,10 +109,15 @@ verstorbene Personen ohne andere aktive Zuordnung versucht er eine
 Einzelmitgliedschaft zu finden beziehungsweise zuzuweisen.
 Quelle: [MembershipService](../app/Services/Member/MembershipService.php).
 
-**BR-MIT-14 – Importabgleich.** Der Mitgliederimport legt neue externe
-IDs an und schreibt dafür `joined`-Historieneinträge. Vorhandene Mitglieder,
-deren externe IDs in der Importmenge fehlen, werden in diesem Importpfad
-gelöscht; das ist keine generelle Austrittslogik.
+**BR-MIT-14 – Importabgleich.** Der Mitgliederimport legt neue aktive externe
+IDs mit `joined`-Historieneintrag an und übernimmt Austritte bis zum ersten
+ausdrücklich leeren Jahr. Bei mehreren Austritten derselben ID wird das neueste
+Datum verwendet. Aktuell gemeldete Mitglieder haben Vorrang und ihr `left_at`
+wird entfernt. Fehlende ausgetretene Mitglieder werden ohne Eintrittsdatum
+angelegt; bereits ausgetretene Mitglieder bleiben beim Bestandsabgleich
+erhalten. Andere fehlende Mitglieder werden gelöscht. Für Austritte und die
+Wiederaufnahme in die aktuelle Liste werden keine Statushistorie oder
+Mitgliedschaftszuordnungen geändert. Dies ist keine generelle Austrittslogik.
 Quelle: [MemberImportService](../app/Services/Member/MemberImportService.php).
 
 **BR-MIT-15 – Mitgliedskonto übernehmen.** Beim Erstellen eines `Member`

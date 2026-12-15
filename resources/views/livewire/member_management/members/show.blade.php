@@ -742,7 +742,7 @@ new class extends Component {
                 <div class="text-sm">
                     <div class="flex justify-between mt-1">
                         <span class="text-gray-500">Eintritt</span>
-                        <span>{{ $member->entry_date->format('d.m.Y') }}</span>
+                        <span>{{ $member->entry_date?->format('d.m.Y') ?? '-' }}</span>
                     </div>
 
                     <div class="flex justify-between mt-1">

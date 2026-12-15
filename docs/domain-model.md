@@ -50,9 +50,11 @@ Benutzer und einen `Account`, mehrere Karten, Bankverbindungen und
 Historieneinträge. Zu Familien, Gruppen, Abteilungen und Mitgliedschaften
 bestehen jeweils n:m-Beziehungen. Der Mitgliedsstatus wird unter anderem aus
 Datumsfeldern abgeleitet und ist nicht identisch mit `Membership.status`.
-Der Import ergänzt neue externe IDs, legt dafür `joined`-Historieneinträge
-an und löscht Mitglieder, deren externe IDs in der Importmenge fehlen;
-dies ist ein konkreter Importpfad, keine allgemeine Austrittsregel.
+Der Import ergänzt aktive externe Mitglieder mit `joined`-Historieneintrag
+und übernimmt historische Austritte ohne Eintrittsdatum für neu angelegte
+Mitglieder. Aktuelle Mitglieder haben Vorrang. Bereits ausgetretene Mitglieder
+bleiben beim Bestandsabgleich erhalten; andere fehlende Mitglieder werden
+gelöscht. Das ist ein konkreter Importpfad, keine allgemeine Austrittsregel.
 Quellen: [Member](../app/Models/Member/Member.php),
 [MembershipService](../app/Services/Member/MembershipService.php),
 [MemberImportService](../app/Services/Member/MemberImportService.php).

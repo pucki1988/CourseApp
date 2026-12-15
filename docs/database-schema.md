@@ -1179,7 +1179,7 @@ Engine: `InnoDB`; Tabellen-Collation: `utf8mb4_unicode_ci`.
 | `first_name` | `varchar(255)` | Nein | — | — | — |
 | `last_name` | `varchar(255)` | Nein | — | — | — |
 | `birth_date` | `date` | Nein | — | — | — |
-| `entry_date` | `date` | Nein | — | — | — |
+| `entry_date` | `date` | Ja | `NULL` | — | — |
 | `left_at` | `date` | Ja | `NULL` | — | — |
 | `deceased_at` | `date` | Ja | `NULL` | — | — |
 | `external_id` | `varchar(255)` | Nein | — | UQ | — |
