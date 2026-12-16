@@ -111,7 +111,7 @@ class MemberManagement extends Page implements HasTable
             ->filters([
                 SelectFilter::make('status')
                     ->label('Mitgliedsstatus')
-                    ->options(['active' => 'Nur Aktive', 'exited' => 'Nur Ausgetretene', 'all' => 'Alle'])
+                    ->options(['active' => 'Nur Aktive', 'exited' => 'Nur Ausgetretene'])
                     ->default('active')
                     ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? 'active') {
                         'active' => $query->whereNull('left_at'),
