@@ -52,9 +52,12 @@ bestehen jeweils n:m-Beziehungen. Der Mitgliedsstatus wird unter anderem aus
 Datumsfeldern abgeleitet und ist nicht identisch mit `Membership.status`.
 Der Import ergänzt aktive externe Mitglieder mit `joined`-Historieneintrag
 und übernimmt historische Austritte ohne Eintrittsdatum für neu angelegte
-Mitglieder. Aktuelle Mitglieder haben Vorrang. Bereits ausgetretene Mitglieder
-bleiben beim Bestandsabgleich erhalten; andere fehlende Mitglieder werden
-gelöscht. Das ist ein konkreter Importpfad, keine allgemeine Austrittsregel.
+Mitglieder. Aktuelle Mitglieder haben Vorrang, außer wenn der neueste
+Austrittsdatensatz die Person als verstorben kennzeichnet: Dann setzt der
+Import Austritts- und Sterbedatum auf denselben Wert. Bereits ausgetretene
+Mitglieder bleiben beim Bestandsabgleich erhalten; andere fehlende Mitglieder
+werden gelöscht. Das ist ein konkreter Importpfad, keine allgemeine
+Austrittsregel.
 Quellen: [Member](../app/Models/Member/Member.php),
 [MembershipService](../app/Services/Member/MembershipService.php),
 [MemberImportService](../app/Services/Member/MemberImportService.php).

@@ -4,6 +4,9 @@
 
 Abgeschlossen. Zugeordnet zu [Sprint: Austrittsimport](../sprints/austrittsimport.md).
 
+Die Vorrangregel wird durch das
+[Nachfolgeticket zum Todeskennzeichen](./todeskennzeichen-import.md) erweitert.
+
 ## Ziel und fachliche Entscheidungen
 
 - Der bestehende Mitgliederimport ruft zusätzlich die Austritte des aktuellen

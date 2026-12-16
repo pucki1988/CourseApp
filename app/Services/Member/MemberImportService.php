@@ -168,18 +168,24 @@ class MemberImportService
             }
 
             foreach ($exits as $row) {
-                if (in_array((string) $row['lID'], $importIds, true)) {
+                $deceased = in_array($row['bVerstorben'] ?? null, [1, '1'], true);
+                if (! $deceased && in_array((string) $row['lID'], $importIds, true)) {
                     continue;
+                }
+
+                $exitDate = $this->parseDate($row['codtAustrittsdatum']);
+                $dates = ['left_at' => $exitDate];
+                if ($deceased) {
+                    $dates['deceased_at'] = $exitDate;
                 }
 
                 $member = Member::where('external_id', $row['lID'])->first();
                 if ($member) {
-                    $member->update(['left_at' => $this->parseDate($row['codtAustrittsdatum'])]);
+                    $member->update($dates);
                 } else {
                     $attributes = $this->transform($row);
                     $attributes['entry_date'] = null;
-                    $attributes['left_at'] = $this->parseDate($row['codtAustrittsdatum']);
-                    Member::create($attributes);
+                    Member::create(array_merge($attributes, $dates));
                     $count++;
                 }
             }

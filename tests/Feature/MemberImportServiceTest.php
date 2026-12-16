@@ -112,6 +112,56 @@ it('imports exits across relative years without losing active or previously exit
     }
 });
 
+it('imports the newest death flag even for active members without clearing existing death dates', function () {
+    $active = importMember('1');
+    $existing = importMember('2');
+    $notDeceased = importMember('4', ['deceased_at' => '2020-05-01', 'left_at' => '2020-05-01']);
+    $unknown = importMember('5', ['deceased_at' => '2020-05-02', 'left_at' => '2020-05-02']);
+    $reactivated = importMember('6');
+    $requests = 0;
+
+    Http::fake(function () use (&$requests) {
+        return match ($requests++ % 4) {
+            0 => Http::response(importHtml([importRow('1'), importRow('6'), importRow('7')])),
+            1 => Http::response(importHtml([
+                importRow('1', ['bVerstorben' => '1']),
+                importRow('2', ['bVerstorben' => 1]),
+                importRow('3', ['bVerstorben' => '1']),
+                importRow('4', ['bVerstorben' => '0']),
+                importRow('5'),
+                importRow('6', ['bVerstorben' => '0']),
+                importRow('7', ['bVerstorben' => '1']),
+            ])),
+            2 => Http::response(importHtml([
+                importRow('6', ['bVerstorben' => '1', 'codtAustrittsdatum' => '2025-01-01 00:00:00']),
+            ])),
+            3 => Http::response('Keine Datensätze vorhanden!'),
+        };
+    });
+
+    $service = app(MemberImportService::class);
+    expect($service->importData())->toBe(2)
+        ->and($service->importData())->toBe(0);
+
+    foreach ([$active->fresh(), $existing->fresh(), Member::where('external_id', '3')->firstOrFail(),
+        Member::where('external_id', '7')->firstOrFail()] as $member) {
+        expect($member->left_at->toDateString())->toBe('2026-05-18')
+            ->and($member->deceased_at->toDateString())->toBe('2026-05-18');
+    }
+
+    expect(Member::where('external_id', '3')->firstOrFail()->entry_date)->toBeNull()
+        ->and($active->fresh()->statusHistory()->count())->toBe(0)
+        ->and($existing->fresh()->statusHistory()->count())->toBe(0)
+        ->and(Member::where('external_id', '3')->firstOrFail()->statusHistory()->count())->toBe(0)
+        ->and(Member::where('external_id', '7')->firstOrFail()->statusHistory()->count())->toBe(1)
+        ->and($notDeceased->fresh()->deceased_at->toDateString())->toBe('2020-05-01')
+        ->and($notDeceased->fresh()->left_at->toDateString())->toBe('2026-05-18')
+        ->and($unknown->fresh()->deceased_at->toDateString())->toBe('2020-05-02')
+        ->and($unknown->fresh()->left_at->toDateString())->toBe('2026-05-18')
+        ->and($reactivated->fresh()->left_at)->toBeNull()
+        ->and($reactivated->fresh()->deceased_at)->toBeNull();
+});
+
 it('does not modify members when the exit response is invalid or unavailable', function ($body, $status, $exception) {
     $member = importMember('2');
     Http::fake(function (Request $request) use ($body, $status) {
