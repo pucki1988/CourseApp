@@ -25,6 +25,7 @@ class NextCourseSlot extends Widget
         $user = auth()->user();
         $query = CourseSlot::query()
             ->with('course')
+            ->withCount('bookedSlots')
             ->where('status', 'active')
             ->whereNotNull('start_time')
             ->where(function (Builder $query) use ($now): void {

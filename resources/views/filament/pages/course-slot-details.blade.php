@@ -76,7 +76,7 @@
 
     <x-filament::section heading="Buchungen">
         <div>
-            @forelse ($slot->bookingSlots as $bookingSlot)
+            @forelse ($slot->bookingSlots->whereIn('status', ['booked', 'refunded']) as $bookingSlot)
                 @php
                     [$bookingStatus, $bookingColor] = match ($bookingSlot->status) {
                         'booked' => ['Gebucht', 'success'],

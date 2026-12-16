@@ -68,6 +68,75 @@ it('shows only the next assigned appointment to a trainer and the general one to
     Livewire::test(NextCourseSlot::class)->assertSee('Fremder Kurs')->assertDontSee('Eigener Kurs');
 });
 
+it('shows booked attendance and capacity to managers and assigned trainers', function () {
+    $trainer = widgetUser(['courseslots.checkin']);
+    $coach = Coach::create(['name' => 'Trainer', 'active' => true, 'user_id' => $trainer->id]);
+    $course = widgetCourse('Kurs mit Auslastung', $coach);
+    $slot = $course->slots()->create([
+        'date' => now()->addDay()->toDateString(), 'start_time' => '12:00', 'capacity' => 12,
+    ]);
+
+    foreach (['booked', 'booked', 'refunded', 'canceled', 'refund_failed'] as $status) {
+        $booking = $course->bookings()->create([
+            'user_id' => User::factory()->create()->id, 'total_price' => 10, 'booking_type' => 'per_slot',
+        ]);
+        $slot->bookingSlots()->create(['course_booking_id' => $booking->id, 'price' => 10, 'status' => $status]);
+    }
+
+    foreach ([$trainer, widgetUser(['courses.manage'])] as $user) {
+        $this->actingAs($user);
+        Livewire::test(NextCourseSlot::class)->assertSee('Auslastung')->assertSee('2 / 12');
+    }
+
+    $slot->update(['capacity' => null]);
+    $slot->bookedSlots()->update(['status' => 'canceled']);
+    Livewire::test(NextCourseSlot::class)->assertSee('0 / –');
+});
+
+it('only lists booked and refunded appointments in appointment details', function () {
+    $trainer = widgetUser(['courseslots.checkin']);
+    $coach = Coach::create(['name' => 'Trainer', 'active' => true, 'user_id' => $trainer->id]);
+    $course = widgetCourse('Kurs mit Buchungen', $coach);
+    $slot = $course->slots()->create([
+        'date' => now()->addDay()->toDateString(), 'start_time' => '12:00', 'capacity' => 10,
+    ]);
+
+    foreach ([
+        'booked' => 'Gebuchte Person',
+        'refunded' => 'Erstattete Person',
+        'canceled' => 'Stornierte Person',
+        'refund_failed' => 'Fehlgeschlagene Person',
+    ] as $status => $name) {
+        $booking = $course->bookings()->create([
+            'user_id' => User::factory()->create(['name' => $name])->id,
+            'total_price' => 10, 'booking_type' => 'per_slot', 'status' => 'paid',
+        ]);
+        $slot->bookingSlots()->create(['course_booking_id' => $booking->id, 'price' => 10, 'status' => $status]);
+    }
+
+    foreach ([$trainer, widgetUser(['courses.manage'])] as $user) {
+        $this->actingAs($user);
+        $component = Livewire::test(CourseManagement::class)
+            ->call('setActiveTab', 'slots')
+            ->mountTableAction('slotDetails', $slot);
+        $content = $component->instance()->getMountedAction()->getModalContent()->render();
+        expect($content)->toContain('Gebuchte Person', 'Erstattete Person', '1 / 10')
+            ->not->toContain('Stornierte Person', 'Fehlgeschlagene Person');
+    }
+
+    $slot->load(['course.coach.compensationTiers', 'bookingSlots.booking.user', 'reminders']);
+    $slot->bookingSlots->firstWhere('status', 'canceled')->status = 'pending';
+    expect(view('filament.pages.course-slot-details', ['slot' => $slot, 'canManageCourses' => true])->render())
+        ->not->toContain('Stornierte Person');
+
+    $slot->bookingSlots()->whereIn('status', ['booked', 'refunded'])->update(['status' => 'canceled']);
+    $component = Livewire::test(CourseManagement::class)
+        ->call('setActiveTab', 'slots')
+        ->mountTableAction('slotDetails', $slot);
+    expect($component->instance()->getMountedAction()->getModalContent()->render())
+        ->toContain('Keine Buchungen vorhanden.');
+});
+
 it('selects active upcoming or running appointments and handles time boundaries', function () {
     $this->travelTo(now()->setDate(2026, 12, 14)->setTime(10, 0));
     $this->actingAs(widgetUser(['courses.manage']));

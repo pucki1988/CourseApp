@@ -20,6 +20,10 @@
                                 @endif
                             </dd>
                         </div>
+                        <div>
+                            <dt>Auslastung</dt>
+                            <dd>{{ $courseSlot->booked_slots_count }} / {{ $courseSlot->capacity ?? '–' }}</dd>
+                        </div>
                     </dl>
                 </div>
                 <div class="detail-layout__badges">

@@ -334,7 +334,9 @@ oder manuell bei einem Teilnehmer in den Termindetails. Das Dashboard bietet
 berechtigten Benutzern einen direkten Einstieg in denselben QR-Kamera-Dialog;
 in der Buchungsdetailansicht wird nur der Check-in-Status angezeigt. Berechtigte
 Trainer erhalten Zugriff auf die Termindetails ihrer zugeordneten Kurse,
-ohne Zugriff auf die dortigen Abrechnungsdaten. Für den QR-Check-in gelten
+ohne Zugriff auf die dortigen Abrechnungsdaten. In der Buchungsliste der
+Termindetails erscheinen nur Buchungstermine mit `booked` oder `refunded`.
+Für den QR-Check-in gelten
 dieselben Prüfungen wie für den manuellen Check-in. Akzeptiert werden aktive
 Benutzer-Tokens und Tokens aktiver, einem Benutzer zugeordneter Karten.
 Quellen: [CourseManagement](../app/Filament/Pages/CourseManagement.php),
@@ -515,7 +517,9 @@ zugeordneten Kurses. `courses.manage` hat Vorrang, auch bei vorhandenem
 Trainerprofil. Termine ohne Startzeit und abgesagte Termine werden nicht
 berücksichtigt. Laufende Termine bleiben bis zu ihrer Endzeit sichtbar;
 Termine ohne Endzeit entfallen ab ihrem Beginn. Ohne passenden Termin wird
-ein Hinweis angezeigt. Der Schnellzugriff zum Kamera-Check-in erscheint nur
+ein Hinweis angezeigt. Das Widget zeigt die Anzahl der `booked`-Buchungstermine
+und die Terminkapazität; ohne Kapazitätsangabe erscheint `–`.
+Der Schnellzugriff zum Kamera-Check-in erscheint nur
 mit der bestehenden Check-in-Berechtigung und öffnet die Terminaktion der
 Kursverwaltung mit ihren unveränderten serverseitigen Prüfungen. Ein weiterer
 Schnellzugriff öffnet die bestehenden Termindetails für Kursverantwortliche
