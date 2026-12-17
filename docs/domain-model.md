@@ -58,9 +58,12 @@ Import Austritts- und Sterbedatum auf denselben Wert. Bereits ausgetretene
 Mitglieder bleiben beim Bestandsabgleich erhalten; andere fehlende Mitglieder
 werden gelöscht. Das ist ein konkreter Importpfad, keine allgemeine
 Austrittsregel.
+Ein separater Dateiimport gleicht Mitglieder über ihre externe ID ab und
+löscht keine Mitglieder, die in der Datei fehlen.
 Quellen: [Member](../app/Models/Member/Member.php),
 [MembershipService](../app/Services/Member/MembershipService.php),
-[MemberImportService](../app/Services/Member/MemberImportService.php).
+[MemberImportService](../app/Services/Member/MemberImportService.php),
+[MemberFileImport](../app/Services/Member/MemberFileImport.php).
 
 **`Department` und `MemberGroup` – Zuordnungen.** Sie bündeln Mitglieder
 jeweils n:m über `department_member` bzw. `member_group_member`. Die Bedeutung

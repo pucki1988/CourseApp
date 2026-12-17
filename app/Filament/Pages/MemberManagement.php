@@ -55,6 +55,12 @@ class MemberManagement extends Page implements HasTable
                 ->icon('heroicon-o-cog-6-tooth')
                 ->url(MemberSettings::getUrl()),
 
+            Action::make('fileImport')
+                ->label('Mitglieder aus Datei importieren')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->visible(fn (): bool => MemberFileImportPage::canAccess())
+                ->url(MemberFileImportPage::getUrl()),
+
         ];
     }
 

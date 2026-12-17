@@ -140,6 +140,14 @@ ein bereits verwendeter Typ kann nicht gelöscht werden. Die bisherigen
 Blade-/Livewire-Seiten und ihre Routen bestehen zusätzlich.
 Quelle: [MemberSettings](../app/Filament/Pages/MemberSettings.php).
 
+**BR-MIT-17 – Mitglieder-Dateiimport.** Der gesonderte CSV-/XLSX-Import
+gleicht Mitglieder über die externe ID anhand der Datenbankkollation ab.
+Er meldet doppelte IDs vor der Bestätigung, erhält die Schreibweise
+vorhandener IDs und löscht keine in der Datei fehlenden Mitglieder. Weitere
+Validierungs-, Zuordnungs- und Bestätigungsregeln stehen in der
+[Feature-Spezifikation](features/mitglieder-dateiimport.md).
+Quelle: [MemberFileImport](../app/Services/Member/MemberFileImport.php).
+
 ### Kurse, Termine und Trainer
 
 **BR-KUR-01 – Kursdaten bei Neuanlage.** `CourseService` verlangt Titel,
